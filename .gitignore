@@ -1,0 +1,17 @@
+.env
+.env.local
+.env.*.local
+node_modules/
+dist/
+.DS_Store
+subir-a-cloudflare/
+dist-pages/
+supabase/.temp/
+*.tsbuildinfo
+
+# Privado: el repo es público
+PENDIENTES_CLIENTE.md
+CLAUDE.md
+.claude/
+backup-polleria_*.json
+antes-de-restaurar_*.json

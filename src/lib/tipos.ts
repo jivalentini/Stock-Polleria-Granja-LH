@@ -1,0 +1,60 @@
+export type Rol = 'admin' | 'caja' | 'repartidor'
+export type Unidad = 'kg' | 'unidad'
+export type MedioPago = 'efectivo' | 'mercado_pago' | 'transferencia' | 'fiado' | 'otro'
+export type EstadoPedido = 'pendiente' | 'preparado' | 'en_reparto' | 'entregado' | 'cancelado'
+
+export interface Perfil {
+  id: string
+  nombre: string
+  rol: Rol
+  reparto_id: number | null
+  activo: boolean
+}
+
+export interface Reparto {
+  id: number
+  nombre: string
+  zona: string | null
+  mp_caja_id: string | null
+  activo: boolean
+}
+
+export interface Producto {
+  id: number
+  nombre: string
+  descripcion: string | null
+  unidad: Unidad
+  precio: number
+  stock: number
+  stock_minimo: number
+  reserva_local: number
+  activo: boolean
+  visible_web: boolean
+}
+
+export interface Cliente {
+  id: number
+  nombre: string
+  apellido: string
+  telefono: string | null
+  direccion: string | null
+  reparto_id: number | null
+  localidad_id: number | null
+  saldo: number
+  notas: string | null
+  activo: boolean
+}
+
+export interface Localidad {
+  id: number
+  nombre: string
+  reparto_id: number | null
+  orden: number
+  activo: boolean
+}
+
+export const ROL_ETIQUETA: Record<Rol, string> = {
+  admin: 'Administrador',
+  caja: 'Caja del local',
+  repartidor: 'Repartidor',
+}
