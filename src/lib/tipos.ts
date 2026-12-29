@@ -30,6 +30,10 @@ export interface Producto {
   reserva_local: number
   activo: boolean
   visible_web: boolean
+  categoria_id: number | null
+  orden: number | null
+  imagen: string | null
+  categorias: { nombre: string; orden: number } | null
 }
 
 export interface Cliente {

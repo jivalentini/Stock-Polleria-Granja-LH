@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { supabase, mensajeError, nuevaClave } from '../lib/supabase'
 import { formatoCantidad, formatoPesos } from '../lib/formato'
+import { ordenarProductos, SELECT_PRODUCTO } from '../lib/productos'
 import type { Cliente, Producto, Reparto } from '../lib/tipos'
 
 interface Aviso { producto_id: number; nombre: string; solicitado: number; disponible: number; reserva_local: number; alcanza: boolean }
@@ -28,11 +29,11 @@ export default function NuevoPedido({ onCerrar, onCreado }: { onCerrar: () => vo
   useEffect(() => {
     Promise.all([
       supabase.from('clientes').select('*').eq('activo', true).order('apellido').order('nombre'),
-      supabase.from('productos').select('*').eq('activo', true).order('nombre'),
+      supabase.from('productos').select(SELECT_PRODUCTO).eq('activo', true),
       supabase.from('repartos').select('*').eq('activo', true).order('nombre'),
     ]).then(([c, p, r]) => {
       setClientes((c.data ?? []) as Cliente[])
-      setProductos((p.data ?? []) as Producto[])
+      setProductos(ordenarProductos((p.data ?? []) as unknown as Producto[]))
       setRepartos((r.data ?? []) as Reparto[])
     })
   }, [])

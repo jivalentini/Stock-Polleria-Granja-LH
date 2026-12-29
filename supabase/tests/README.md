@@ -10,6 +10,8 @@ psql -d prueba -f supabase/tests/pruebas.sql   # roles, RLS, pedidos, caja, fiad
 for t in cuenta encargos caja; do psql -d prueba -f supabase/tests/pruebas_$t.sql; done   # la última debe terminar en "CAJA OK"
 ```
 
+Con otra base recién creada (stub + migraciones), `pruebas_categorias.sql` debe terminar en "CATEGORIAS OK": apartados, imágenes, `datos/granja-lh.sql` y backups.
+
 La última consulta de `pruebas.sql` debe dar `ok = t` en todos los productos (stock = suma de movimientos).
 
 ## Carga simultánea (`concurrencia/`)

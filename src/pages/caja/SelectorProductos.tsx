@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { formatoCantidad, formatoPesos } from '../../lib/formato'
 import { num, subtotalCentavos } from '../../lib/caja'
+import { agrupar } from '../../lib/productos'
 import type { Producto } from '../../lib/tipos'
 
 export type Cantidades = Record<number, string>
@@ -35,8 +36,11 @@ export function GrillaProductos({ productos, cantidades, onCambio }: {
             setFiltro('')
           }
         }} />
-      <div className="grilla-productos">
-        {visibles.map((p) => {
+      {agrupar(visibles, (p) => p.categorias?.nombre).map((g, _, grupos) => (
+      <div key={g.nombre}>
+        {grupos.length > 1 && <h3>{g.nombre}</h3>}
+        <div className="grilla-productos">
+        {g.productos.map((p) => {
           const agotado = Number(p.stock) <= 0
           return (
             <button key={p.id} type="button" className={`producto ${num(cantidades[p.id]) > 0 ? 'elegido' : ''}`}
@@ -47,8 +51,10 @@ export function GrillaProductos({ productos, cantidades, onCambio }: {
             </button>
           )
         })}
-        {visibles.length === 0 && <p className="vacio">No hay productos con ese nombre.</p>}
+        </div>
       </div>
+      ))}
+      {visibles.length === 0 && <p className="vacio">No hay productos con ese nombre.</p>}
     </div>
   )
 }

@@ -61,7 +61,8 @@ Orden = prioridad.
 - `configuracion` — nombre del local, logo, datos del ticket (para poder clonar el sistema a otro cliente).
 - `perfiles` — usuario (auth.users) → rol (`admin` | `caja` | `repartidor`) y `reparto_id`.
 - `repartos` — los 3 repartos (nombre, zona, cuenta/caja de Mercado Pago asociada).
-- `productos` — nombre, unidad (kg / unidad), precio, stock actual, stock mínimo, activo.
+- `categorias` — apartados de la lista (nombre, aclaración, orden).
+- `productos` — nombre, unidad (kg / unidad), precio, stock actual, stock mínimo, activo, apartado, posición e imagen.
 - `movimientos_stock` — producto, tipo, cantidad (+/-), referencia (pedido/venta), usuario, fecha.
 - `clientes` — nombre, apellido, teléfono, dirección, reparto, saldo de fiado.
 - `pedidos` + `pedido_items` — cliente, reparto, estado (`pendiente` → `preparado` → `en_reparto` → `entregado` / `cancelado`), forma de pago, total.
@@ -143,6 +144,14 @@ El resto de los usuarios se crean igual en Authentication y se les asigna rol de
 - **Ticket opcional (no fiscal):** la venta se cobra igual que siempre y no imprime nada; si lo piden, *Imprimir ticket* aparece junto al aviso de venta registrada, y se puede reimprimir desde *Ventas del turno* o desde un cierre. Papel de 80 mm con `window.print()`. Nombre del local y textos: Caja → *Datos del ticket* (solo admin).
 - Mercado Pago se marca a mano hasta tener la integración.
 
+### Apartados, imágenes y lista de precios
+
+- Los productos se agrupan por apartado (`categorias`) en la página de encargos, la lista de precios, la caja y *Productos y stock*. Lo que no tiene apartado aparece en "Otros".
+- La página pública tiene dos vistas: *Hacer un encargo* y *Lista de precios*. Logo, teléfono (también para WhatsApp) y dirección salen de `configuracion`; un `logo_url` sin `https://` es un archivo de `public/`.
+- En la lista de precios, si todos los productos de un apartado se llaman `Columna - Fila` (p. ej. `Huevo N°1 - 3 maples`), se muestran como tabla.
+- Imagen por producto: Productos → *Editar*. La app la achica a 800 px y la guarda en Supabase Storage (bucket `productos`, lectura pública, solo el admin sube y borra).
+- `supabase/datos/granja-lh.sql` carga los apartados, precios y datos de contacto de Granja LH. Se corre una sola vez, después de las migraciones; los productos anteriores quedan inactivos.
+
 ### Publicar en GitHub Pages
 
 ```bash
@@ -153,7 +162,7 @@ Compila con la subruta `/Stock-Polleria-Granja-LH/` en `dist-pages/` y sube solo
 
 ### Backups (plan gratis de Supabase)
 
-Admin → **Backups** → *Descargar backup* baja a la PC un `.json` con todos los datos: productos, stock y movimientos, clientes y fiado, pedidos, ventas, cajas, repartos, localidades, roles de usuario y configuración. **No** incluye las cuentas de Supabase Auth (emails y contraseñas).
+Admin → **Backups** → *Descargar backup* baja a la PC un `.json` con todos los datos: productos con sus imágenes, stock y movimientos, clientes y fiado, pedidos, ventas, cajas, repartos, localidades, roles de usuario y configuración. **No** incluye las cuentas de Supabase Auth (emails y contraseñas).
 
 *Restaurar* reemplaza **todos** los datos por los del archivo: pide escribir `RESTAURAR` y antes descarga automáticamente una copia del estado actual.
 
@@ -196,6 +205,7 @@ src/
   - [x] Apartado Pedidos (admin y caja): encargos web y pedidos del local en tiempo real, asignar reparto, preparado / en reparto / entregado con medio de pago, cancelar (devuelve stock). Alta de pedido con aviso de stock en vivo.
   - [x] Vista del repartidor: solo sus pedidos en tiempo real, WhatsApp y mapa, "Lo llevo" y entregado con medio de pago, resumen de cobros del día.
   - [x] Botón en el menú para abrir y copiar el enlace de la página de encargos.
+  - [x] Apartados, imagen por producto, lista de precios, logo y WhatsApp en la página pública (falta aplicar la migración y los datos en Supabase).
 - [ ] **Fase 3 — Local:** punto de venta, apertura/cierre de caja, ticket por `window.print()`.
   - [x] Caja: abrir y cerrar por turno, vender con pago combinado y vuelto, anular ventas, salidas de efectivo, consumo interno y cierres anteriores.
   - [x] Cobros por reparto y por día (admin).

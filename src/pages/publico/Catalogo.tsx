@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase, mensajeError, nuevaClave } from '../../lib/supabase'
-import { formatoCantidad, formatoPesos } from '../../lib/formato'
+import { formatoCantidad, formatoPesos, formatoPrecio } from '../../lib/formato'
+import { linkWhatsApp } from '../../lib/pedidos'
+import { agrupar, urlImagen } from '../../lib/productos'
+import ListaPrecios, { type ProductoLista } from '../../components/ListaPrecios'
 import type { Unidad } from '../../lib/tipos'
 
-interface ItemCatalogo { id: number; nombre: string; descripcion: string | null; unidad: Unidad; precio: number; stock_disponible: number }
+interface ItemCatalogo extends ProductoLista { descripcion: string | null; unidad: Unidad; stock_disponible: number; imagen: string | null }
+interface Local { nombre_local: string; logo_url: string | null; telefono: string | null; direccion: string | null; pedidos_web_activos: boolean }
 interface Localidad { id: number; nombre: string }
 
 const paso = (u: Unidad) => (u === 'kg' ? 0.5 : 1)
@@ -15,7 +19,8 @@ const redondear = (n: number) => Math.round(n * 1000) / 1000
 export default function Catalogo() {
   const [items, setItems] = useState<ItemCatalogo[]>([])
   const [localidades, setLocalidades] = useState<Localidad[]>([])
-  const [local, setLocal] = useState<{ nombre_local: string; telefono: string | null; pedidos_web_activos: boolean } | null>(null)
+  const [local, setLocal] = useState<Local | null>(null)
+  const [vista, setVista] = useState<'encargo' | 'precios'>('encargo')
   const [cantidades, setCantidades] = useState<Record<number, string>>({})
   const [datos, setDatos] = useState({ nombre: '', telefono: '', direccion: '', localidad_id: '', notas: '' })
   const [error, setError] = useState<string | null>(null)
@@ -98,11 +103,10 @@ export default function Catalogo() {
     cargar()
   }
 
-  const titulo = local?.nombre_local || 'Encargos'
-
   if (confirmado)
     return (
       <div className="publico">
+        <Portada local={local} />
         <div className="tarjeta confirmado">
           <h1>¡Encargo recibido!</h1>
           <p>Tu número de encargo es <strong>#{confirmado.pedido_id}</strong>.</p>
@@ -111,29 +115,40 @@ export default function Catalogo() {
           <p className="ayuda">Te vamos a contactar al teléfono que dejaste para coordinar la entrega.{local?.telefono && ` Consultas: ${local.telefono}.`}</p>
           <button onClick={() => setConfirmado(null)}>Hacer otro encargo</button>
         </div>
+        <Contacto local={local} />
       </div>
     )
 
   return (
     <div className="publico">
-      <header className="encabezado">
-        <h1>{titulo}</h1>
-        <Link to="/login" className="discreto">Personal</Link>
-      </header>
+      <Portada local={local} />
+      <nav className="vistas" aria-label="Secciones">
+        <button type="button" aria-pressed={vista === 'encargo'} onClick={() => setVista('encargo')}>Hacer un encargo</button>
+        <button type="button" aria-pressed={vista === 'precios'} onClick={() => setVista('precios')}>Lista de precios</button>
+      </nav>
 
-      {local && !local.pedidos_web_activos ? (
+      {vista === 'precios' ? (
+        <>
+          {error && <p className="error">{error}</p>}
+          <ListaPrecios productos={items} />
+        </>
+      ) : local && !local.pedidos_web_activos ? (
         <p className="tarjeta">Por el momento no estamos tomando encargos por la web.</p>
       ) : (
         <form onSubmit={enviar}>
+          {agrupar(items, (p) => p.categoria).map((g, _, grupos) => (
+          <section key={g.nombre}>
+          {(grupos.length > 1 || g.productos[0].categoria) && <h2 className="titulo-apartado">{g.nombre}</h2>}
           <ul className="catalogo">
-            {items.map((p) => {
+            {g.productos.map((p) => {
               const disp = Number(p.stock_disponible)
               const elegido = cant(p.id)
               return (
                 <li key={p.id} className={disp <= 0 ? 'sin-stock' : elegido > 0 ? 'elegido' : ''}>
+                  {p.imagen && <img src={urlImagen(p.imagen)} alt="" loading="lazy" />}
                   <strong>{p.nombre}</strong>
                   {p.descripcion && <span className="ayuda">{p.descripcion}</span>}
-                  <span className="precio">{formatoPesos(p.precio)} <small>/ {p.unidad === 'kg' ? 'kg' : 'unidad'}</small></span>
+                  <span className="precio">{formatoPrecio(p.precio)}{p.unidad === 'kg' && <small> / kg</small>}</span>
                   {p.unidad === 'kg' && <span className="ayuda">Se cobra por peso real</span>}
                   <span className="estado">{disp > 0 ? `Disponible: ${formatoCantidad(disp, p.unidad)}` : 'Sin stock'}</span>
                   {disp > 0 && (
@@ -157,8 +172,10 @@ export default function Catalogo() {
                 </li>
               )
             })}
-            {items.length === 0 && !error && <li className="vacio">Cargando productos…</li>}
           </ul>
+          </section>
+          ))}
+          {items.length === 0 && !error && <p className="vacio">Cargando productos…</p>}
 
           {elegidos.length > 0 && (
             <a href="#resumen" className="barra-total">
@@ -222,6 +239,35 @@ export default function Catalogo() {
           </div>
         </form>
       )}
+      <Contacto local={local} />
     </div>
   )
 }
+
+/** Logo y nombre salen de la tabla configuracion. Un logo sin https:// es un archivo de public/. */
+function Portada({ local }: { local: Local | null }) {
+  const logo = local?.logo_url
+  return (
+    <header className="portada">
+      {logo
+        ? <h1><img src={/^https?:/.test(logo) ? logo : `${import.meta.env.BASE_URL}${logo}`} alt={local.nombre_local} /></h1>
+        : <h1>{local?.nombre_local || 'Encargos'}</h1>}
+      <BotonWhatsApp local={local} />
+    </header>
+  )
+}
+
+function Contacto({ local }: { local: Local | null }) {
+  return (
+    <footer className="contacto">
+      {local?.telefono && <a className="telefono" href={linkWhatsApp(local.telefono)!} target="_blank" rel="noreferrer">{local.telefono}</a>}
+      {local?.direccion && <p className="direccion">{local.direccion}</p>}
+      <p>Precios sujetos a cambios · Consultá disponibilidad</p>
+      <BotonWhatsApp local={local} />
+      <Link to="/login" className="personal">Personal</Link>
+    </footer>
+  )
+}
+
+const BotonWhatsApp = ({ local }: { local: Local | null }) =>
+  local?.telefono ? <a className="whatsapp" href={linkWhatsApp(local.telefono)!} target="_blank" rel="noreferrer">Escribinos por WhatsApp</a> : null

@@ -1,22 +1,27 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoCantidad, formatoPesos } from '../../lib/formato'
+import { agrupar, borrarImagen, ordenarProductos, SELECT_PRODUCTO, subirImagen, urlImagen } from '../../lib/productos'
 import type { Producto, Unidad } from '../../lib/tipos'
 
 // Los números se editan como texto para que el campo pueda quedar vacío mientras se escribe.
-type Borrador = Pick<Producto, 'nombre' | 'descripcion' | 'unidad' | 'activo' | 'visible_web'> & {
+type Borrador = Pick<Producto, 'nombre' | 'descripcion' | 'unidad' | 'activo' | 'visible_web' | 'imagen'> & {
+  categoria_id: string
+  orden: string
+  foto: File | null
   precio: string
   stock_minimo: string
   stock_inicial: string
   reserva_local: string
 }
 
-const VACIO: Borrador = { nombre: '', descripcion: '', unidad: 'kg', precio: '', stock_minimo: '', stock_inicial: '', reserva_local: '', activo: true, visible_web: true }
+const VACIO: Borrador = { nombre: '', descripcion: '', unidad: 'kg', precio: '', stock_minimo: '', stock_inicial: '', reserva_local: '', activo: true, visible_web: true, categoria_id: '', orden: '', imagen: null, foto: null }
 
 const aBorrador = (p: Producto): Borrador => ({
   nombre: p.nombre, descripcion: p.descripcion, unidad: p.unidad, activo: p.activo, visible_web: p.visible_web,
   precio: String(Number(p.precio)), stock_minimo: String(Number(p.stock_minimo)), stock_inicial: '',
   reserva_local: String(Number(p.reserva_local)),
+  categoria_id: String(p.categoria_id ?? ''), orden: String(p.orden ?? ''), imagen: p.imagen, foto: null,
 })
 const num = (s: string) => (s.trim() === '' ? 0 : Number(s.replace(',', '.')))
 
@@ -26,11 +31,17 @@ export default function Productos() {
   const [editando, setEditando] = useState<{ id: number | null; datos: Borrador } | null>(null)
   const [moviendo, setMoviendo] = useState<Producto | null>(null)
   const [filtro, setFiltro] = useState('')
+  const [categorias, setCategorias] = useState<{ id: number; nombre: string }[]>([])
+  const [guardando, setGuardando] = useState(false)
 
   const cargar = useCallback(async () => {
-    const { data, error } = await supabase.from('productos').select('*').order('nombre')
+    const [{ data, error }, cats] = await Promise.all([
+      supabase.from('productos').select(SELECT_PRODUCTO),
+      supabase.from('categorias').select('id, nombre').order('orden'),
+    ])
     if (error) setError(mensajeError(error))
-    else setProductos(data as Producto[])
+    else setProductos(ordenarProductos(data as unknown as Producto[]))
+    if (cats.data) setCategorias(cats.data)
   }, [])
 
   useEffect(() => {
@@ -43,29 +54,47 @@ export default function Productos() {
     setError(null)
     const d = editando.datos
     if (d.precio.trim() === '') return setError('Poné el precio.')
-    let error
-    if (editando.id) {
-      ;({ error } = await supabase.from('productos').update({
-        nombre: d.nombre, descripcion: d.descripcion || null, unidad: d.unidad, activo: d.activo,
-        visible_web: d.visible_web, precio: num(d.precio), stock_minimo: num(d.stock_minimo),
-        reserva_local: num(d.reserva_local),
-      }).eq('id', editando.id))
-    } else {
-      // alta + stock inicial en una sola transacción de la base
-      const alta = await supabase.rpc('crear_producto', {
-        p_nombre: d.nombre, p_unidad: d.unidad, p_precio: num(d.precio), p_stock_inicial: num(d.stock_inicial),
-        p_stock_minimo: num(d.stock_minimo), p_descripcion: d.descripcion || null, p_visible_web: d.visible_web,
-      })
-      error = alta.error
-      // crear_producto lo da de alta activo y sin reserva: lo demás se ajusta a continuación
-      if (!error && (!d.activo || num(d.reserva_local) > 0)) {
-        ;({ error } = await supabase.from('productos')
-          .update({ activo: d.activo, reserva_local: num(d.reserva_local) }).eq('id', alta.data as number))
-      }
+    const anterior = productos.find((p) => p.id === editando.id)?.imagen ?? null
+    let imagen = d.imagen
+    setGuardando(true)
+    try {
+      if (d.foto) imagen = await subirImagen(d.foto)
+      await guardarDatos(editando.id, d, imagen)
+    } catch (e) {
+      // la foto nueva quedó sin usar
+      if (d.foto && imagen && imagen !== d.imagen) borrarImagen(imagen)
+      setError((e as { code?: string }).code === '23505' ? 'Ya existe un producto con ese nombre.' : mensajeError(e))
+      return
+    } finally {
+      setGuardando(false)
     }
-    if (error) return setError(error.code === '23505' ? 'Ya existe un producto con ese nombre.' : mensajeError(error))
+    if (anterior && anterior !== imagen) borrarImagen(anterior)
     setEditando(null)
     cargar()
+  }
+
+  async function guardarDatos(id: number | null, d: Borrador, imagen: string | null) {
+    const extra = {
+      activo: d.activo, reserva_local: num(d.reserva_local), imagen,
+      categoria_id: d.categoria_id ? Number(d.categoria_id) : null, orden: d.orden.trim() === '' ? null : Math.round(num(d.orden)),
+    }
+    if (id) {
+      const { error } = await supabase.from('productos').update({
+        nombre: d.nombre, descripcion: d.descripcion || null, unidad: d.unidad,
+        visible_web: d.visible_web, precio: num(d.precio), stock_minimo: num(d.stock_minimo), ...extra,
+      }).eq('id', id)
+      if (error) throw error
+      return
+    }
+    // alta + stock inicial en una sola transacción de la base
+    const alta = await supabase.rpc('crear_producto', {
+      p_nombre: d.nombre, p_unidad: d.unidad, p_precio: num(d.precio), p_stock_inicial: num(d.stock_inicial),
+      p_stock_minimo: num(d.stock_minimo), p_descripcion: d.descripcion || null, p_visible_web: d.visible_web,
+    })
+    if (alta.error) throw alta.error
+    // crear_producto no recibe estos datos: se completan a continuación
+    const { error } = await supabase.from('productos').update(extra).eq('id', alta.data as number)
+    if (error) throw error
   }
 
   const visibles = productos.filter((p) => p.nombre.toLowerCase().includes(filtro.toLowerCase()))
@@ -74,10 +103,10 @@ export default function Productos() {
     <section>
       <div className="encabezado">
         <h1>Productos y stock</h1>
-        <button onClick={() => setEditando({ id: null, datos: VACIO })}>+ Nuevo producto</button>
+        <button onClick={() => { setError(null); setEditando({ id: null, datos: VACIO }) }}>+ Nuevo producto</button>
       </div>
       <input placeholder="Buscar…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
-      {error && <p className="error">{error}</p>}
+      {error && !editando && <p className="error">{error}</p>}
 
       <table>
         <thead>
@@ -86,9 +115,12 @@ export default function Productos() {
           </tr>
         </thead>
         <tbody>
-          {visibles.map((p) => (
+          {agrupar(visibles, (p) => p.categorias?.nombre).map((g) => (
+          <Fragment key={g.nombre}>
+          <tr className="grupo"><th colSpan={7} scope="rowgroup">{g.nombre}</th></tr>
+          {g.productos.map((p) => (
             <tr key={p.id} className={!p.activo ? 'inactivo' : Number(p.stock) <= Number(p.stock_minimo) ? 'alerta' : ''}>
-              <td>{p.nombre}{!p.activo && ' (inactivo)'}</td>
+              <td>{p.imagen && <img className="miniatura" src={urlImagen(p.imagen)} alt="" loading="lazy" />}{p.nombre}{!p.activo && ' (inactivo)'}</td>
               <td>{formatoPesos(p.precio)} / {p.unidad === 'kg' ? 'kg' : 'u.'}</td>
               <td>{formatoCantidad(p.stock, p.unidad)}</td>
               <td>{formatoCantidad(p.stock_minimo, p.unidad)}</td>
@@ -96,9 +128,11 @@ export default function Productos() {
               <td>{p.visible_web ? 'Sí' : 'No'}</td>
               <td className="acciones">
                 <button className="secundario" onClick={() => setMoviendo(p)}>Stock</button>
-                <button className="secundario" onClick={() => setEditando({ id: p.id, datos: aBorrador(p) })}>Editar</button>
+                <button className="secundario" onClick={() => { setError(null); setEditando({ id: p.id, datos: aBorrador(p) }) }}>Editar</button>
               </td>
             </tr>
+          ))}
+          </Fragment>
           ))}
           {visibles.length === 0 && (
             <tr><td colSpan={7} className="vacio">No hay productos.</td></tr>
@@ -118,6 +152,21 @@ export default function Productos() {
               <input value={editando.datos.descripcion ?? ''}
                 onChange={(e) => setEditando({ ...editando, datos: { ...editando.datos, descripcion: e.target.value } })} />
             </label>
+            <div className="fila">
+              <label>Apartado
+                <select value={editando.datos.categoria_id}
+                  onChange={(e) => setEditando({ ...editando, datos: { ...editando.datos, categoria_id: e.target.value } })}>
+                  <option value="">Sin apartado</option>
+                  {categorias.map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                </select>
+              </label>
+              <label>Posición en la lista
+                <input type="number" inputMode="numeric" min="0" step="1" placeholder="Al final" value={editando.datos.orden}
+                  onChange={(e) => setEditando({ ...editando, datos: { ...editando.datos, orden: e.target.value } })} />
+              </label>
+            </div>
+            <CampoImagen imagen={editando.datos.imagen} foto={editando.datos.foto}
+              onCambio={(c) => setEditando({ ...editando, datos: { ...editando.datos, ...c } })} />
             <div className="fila">
               <label>Se vende por
                 <select value={editando.datos.unidad}
@@ -157,9 +206,10 @@ export default function Productos() {
               Activo
             </label>
             {editando.id && <p className="ayuda">Para cambiar el stock usá el botón “Stock” (queda registrado el movimiento).</p>}
+            {error && <p className="error" role="alert">{error}</p>}
             <div className="acciones">
               <button type="button" className="secundario" onClick={() => setEditando(null)}>Cancelar</button>
-              <button type="submit">Guardar</button>
+              <button type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</button>
             </div>
           </form>
         </div>
@@ -169,6 +219,29 @@ export default function Productos() {
         <MovimientoStock producto={moviendo} onCerrar={() => setMoviendo(null)} onListo={() => { setMoviendo(null); cargar() }} />
       )}
     </section>
+  )
+}
+
+function CampoImagen({ imagen, foto, onCambio }: {
+  imagen: string | null; foto: File | null; onCambio: (c: { imagen?: string | null; foto: File | null }) => void
+}) {
+  const [vista, setVista] = useState<string | null>(null)
+  useEffect(() => {
+    if (!foto) return setVista(null)
+    const url = URL.createObjectURL(foto)
+    setVista(url)
+    return () => URL.revokeObjectURL(url)
+  }, [foto])
+  const src = vista ?? (imagen && urlImagen(imagen))
+  return (
+    <div className="campo-imagen">
+      {src ? <img src={src} alt="Imagen del producto" /> : <span className="sin-imagen">Sin imagen</span>}
+      <label>Imagen (opcional)
+        <input type="file" accept="image/*" key={foto ? 'elegida' : 'vacia'}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) onCambio({ foto: f }) }} />
+      </label>
+      {src && <button type="button" className="secundario" onClick={() => onCambio({ imagen: null, foto: null })}>Quitar</button>}
+    </div>
   )
 }
 

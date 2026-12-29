@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { supabase, mensajeError } from '../../lib/supabase'
+import { bajarImagenes, reponerImagenes, type ImagenesBackup } from '../../lib/productos'
 
 const ULTIMO = 'ultimo-backup-at'
 
@@ -13,17 +14,22 @@ function descargar(contenido: unknown, prefijo: string) {
   URL.revokeObjectURL(a.href)
 }
 
+const avisoFotos = (n: number) => (n === 1 ? '1 foto de producto' : `${n} fotos de productos`)
+
 async function pedirBackup() {
   const { data, error } = await supabase.rpc('exportar_backup')
   if (error) throw error
-  return data as { creado_at: string; datos: Record<string, unknown[]> }
+  const b = data as { creado_at: string; datos: Record<string, unknown[]> }
+  const nombres = ((b.datos.productos ?? []) as { imagen: string | null }[]).flatMap((p) => p.imagen ?? [])
+  const { imagenes, fallidas } = await bajarImagenes(nombres)
+  return { archivo: { ...b, imagenes }, fallidas }
 }
 
 export default function Backups() {
   const [estado, setEstado] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [trabajando, setTrabajando] = useState(false)
-  const [archivo, setArchivo] = useState<{ nombre: string; contenido: { creado_at?: string; datos?: Record<string, unknown[]> } } | null>(null)
+  const [archivo, setArchivo] = useState<{ nombre: string; contenido: { creado_at?: string; datos?: Record<string, unknown[]>; imagenes?: ImagenesBackup } } | null>(null)
   const [confirmacion, setConfirmacion] = useState('')
   const input = useRef<HTMLInputElement>(null)
   const ultimo = localStorage.getItem(ULTIMO)
@@ -31,11 +37,12 @@ export default function Backups() {
   async function hacerBackup() {
     setTrabajando(true); setError(null); setEstado(null)
     try {
-      const b = await pedirBackup()
+      const { archivo: b, fallidas } = await pedirBackup()
       descargar(b, 'backup-polleria')
       localStorage.setItem(ULTIMO, new Date().toISOString())
       const filas = Object.values(b.datos).reduce((n, t) => n + t.length, 0)
       setEstado(`Backup descargado (${filas} registros). Guardalo en una carpeta tuya o en un pendrive / Drive.`)
+      if (fallidas) setError(`Sin incluir en el backup: ${avisoFotos(fallidas)}. Los demás datos están completos.`)
     } catch (e) {
       setError(mensajeError(e))
     }
@@ -59,11 +66,15 @@ export default function Backups() {
     setTrabajando(true); setError(null); setEstado(null)
     try {
       // Red de seguridad: primero se descarga una copia de cómo está todo ahora
-      descargar(await pedirBackup(), 'antes-de-restaurar')
-      const { data, error } = await supabase.rpc('restaurar_backup', { p_backup: archivo.contenido, p_confirmacion: confirmacion })
+      const antes = await pedirBackup()
+      descargar(antes.archivo, 'antes-de-restaurar')
+      const { imagenes, ...contenido } = archivo.contenido
+      const { data, error } = await supabase.rpc('restaurar_backup', { p_backup: contenido, p_confirmacion: confirmacion })
       if (error) throw error
+      const fallidas = await reponerImagenes(imagenes ?? {})
       const filas = Object.values(data as Record<string, number>).reduce((n, x) => n + x, 0)
       setEstado(`Listo: se restauraron ${filas} registros. También se descargó una copia de cómo estaba todo antes.`)
+      if (fallidas) setError(`Sin volver a subir: ${avisoFotos(fallidas)}. Cargalas de nuevo en Productos.`)
       setArchivo(null); setConfirmacion('')
       if (input.current) input.current.value = ''
     } catch (e) {
@@ -85,7 +96,7 @@ export default function Backups() {
       <div className="tarjeta plana">
         <h2>Hacer un backup</h2>
         <p className="ayuda">
-          Descarga a esta computadora un archivo con todos los datos: productos, stock y movimientos, clientes y fiado,
+          Descarga a esta computadora un archivo con todos los datos: productos con sus fotos, stock y movimientos, clientes y fiado,
           pedidos, ventas y cajas, repartos, localidades, usuarios con sus roles y la configuración.
           Conviene hacerlo al cierre de cada día o al menos una vez por semana.
         </p>

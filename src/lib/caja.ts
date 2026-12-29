@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, mensajeError } from './supabase'
+import { ordenarProductos, SELECT_PRODUCTO } from './productos'
 import type { MedioPago, Producto, Unidad } from './tipos'
 
 export type Turno = 'mediodia' | 'tarde'
@@ -72,9 +73,9 @@ export function useProductos() {
   const [error, setError] = useState<string | null>(null)
 
   const recargar = useCallback(async () => {
-    const { data, error } = await supabase.from('productos').select('*').eq('activo', true).order('nombre')
+    const { data, error } = await supabase.from('productos').select(SELECT_PRODUCTO).eq('activo', true)
     setError(error ? mensajeError(error) : null)
-    if (data) setProductos(data as Producto[])
+    if (data) setProductos(ordenarProductos(data as unknown as Producto[]))
   }, [])
 
   useEffect(() => {
