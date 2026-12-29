@@ -195,3 +195,27 @@ tr.anulada .motivo { display: inline-block; color: var(--error); }
 @media (max-width: 640px) {
   table.completa th:nth-child(3), table.completa td:nth-child(3) { display: table-cell; }
 }
+
+/* ticket del local: papel de 80 mm (72 mm imprimibles). En pantalla queda fuera de la vista. */
+.venta-hecha { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.venta-hecha p { margin: 0; flex: 1; }
+.ticket {
+  position: fixed; left: -100mm; top: 0; width: 80mm; padding: 3mm 4mm; background: #fff; color: #000;
+  font: 12pt/1.3 Arial, Helvetica, sans-serif; overflow-wrap: anywhere;
+}
+.ticket p, .ticket ul { margin: 0; padding: 0; list-style: none; }
+.ticket header, .ticket footer { display: flex; flex-direction: column; text-align: center; }
+.ticket header strong { font-size: 16pt; }
+.ticket header { margin-bottom: 3mm; }
+.ticket footer { margin-top: 4mm; }
+.ticket footer small { font-size: 9pt; }
+.ticket .renglon { display: flex; justify-content: space-between; gap: 2mm; }
+.ticket .renglon span:last-child { white-space: nowrap; }
+.ticket ul { border: solid #000; border-width: 1px 0; margin: 2mm 0; padding: 1mm 0; }
+.ticket li { padding: 1mm 0; break-inside: avoid; }
+.ticket .total { font-size: 16pt; font-weight: 700; }
+@media print {
+  :root:has(body > .ticket) { background: #fff; }
+  body:has(> .ticket) > :not(.ticket) { display: none; }
+  .ticket { position: static; }
+}

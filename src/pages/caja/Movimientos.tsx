@@ -3,6 +3,7 @@ import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoCantidad, formatoPesos } from '../../lib/formato'
 import { MEDIO_ETIQUETA } from '../../lib/pedidos'
 import { fechaHora, hora, num, useProductos, type ItemProducto } from '../../lib/caja'
+import { useTicket } from '../../components/Ticket'
 import type { MedioPago } from '../../lib/tipos'
 import { GrillaProductos, itemsDe, ListaElegidos, sinStock, type Cantidades } from './SelectorProductos'
 
@@ -27,6 +28,7 @@ export function Ventas({ cajaId, editable, onCambio }: { cajaId: number; editabl
   const [error, setError] = useState<string | null>(null)
   const [anulando, setAnulando] = useState<{ id: number; motivo: string } | null>(null)
   const [enviando, setEnviando] = useState(false)
+  const { imprimir, ticket, error: errorTicket, preparando } = useTicket()
 
   const cargar = useCallback(async () => {
     const { data, error } = await supabase.from('ventas_local')
@@ -55,10 +57,10 @@ export function Ventas({ cajaId, editable, onCambio }: { cajaId: number; editabl
 
   return (
     <>
-      {error && <p className="error" role="alert">{error}</p>}
+      {(error ?? errorTicket) && <p className="error" role="alert">{error ?? errorTicket}</p>}
       <div className="tabla-ancha">
         <table className="completa">
-          <thead><tr><th>Venta</th><th>Productos</th><th>Pago</th><th className="derecha">Total</th>{editable && <th></th>}</tr></thead>
+          <thead><tr><th>Venta</th><th>Productos</th><th>Pago</th><th className="derecha">Total</th><th></th></tr></thead>
           <tbody>
             {ventas?.map((v) => (
               <tr key={v.id} className={v.anulada ? 'anulada' : ''}>
@@ -71,9 +73,11 @@ export function Ventas({ cajaId, editable, onCambio }: { cajaId: number; editabl
                   {v.clientes && <span className="ayuda">{v.clientes.nombre} {v.clientes.apellido}</span>}
                 </td>
                 <td className="derecha">{formatoPesos(v.total)}</td>
-                {editable && (
-                  <td className="derecha">
-                    {!v.anulada && (anulando?.id === v.id ? (
+                <td className="derecha">
+                  {!v.anulada && anulando?.id !== v.id && (
+                    <button className="secundario" disabled={preparando} onClick={() => imprimir(v.id)}>Ticket</button>
+                  )}{' '}
+                  {editable && !v.anulada && (anulando?.id === v.id ? (
                       <form className="entregar" onSubmit={anular}>
                         <input autoFocus required placeholder="Motivo" aria-label="Motivo de la anulación" value={anulando.motivo}
                           onChange={(e) => setAnulando({ id: v.id, motivo: e.target.value })} />
@@ -83,8 +87,7 @@ export function Ventas({ cajaId, editable, onCambio }: { cajaId: number; editabl
                     ) : (
                       <button className="secundario" onClick={() => setAnulando({ id: v.id, motivo: '' })}>Anular</button>
                     ))}
-                  </td>
-                )}
+                </td>
               </tr>
             ))}
             {ventas?.length === 0 && <tr><td colSpan={5} className="vacio">No hay ventas en esta caja.</td></tr>}
@@ -92,6 +95,7 @@ export function Ventas({ cajaId, editable, onCambio }: { cajaId: number; editabl
         </table>
       </div>
       {editable && <p className="ayuda">Anular una venta devuelve los productos al stock y la saca del cierre.</p>}
+      {ticket}
     </>
   )
 }

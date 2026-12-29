@@ -53,6 +53,15 @@ export interface Localidad {
   activo: boolean
 }
 
+export interface DatosTicket {
+  nombre_local: string
+  direccion: string | null
+  telefono: string | null
+  cuit: string | null
+  ticket_encabezado: string | null
+  ticket_pie: string | null
+}
+
 export const ROL_ETIQUETA: Record<Rol, string> = {
   admin: 'Administrador',
   caja: 'Caja del local',

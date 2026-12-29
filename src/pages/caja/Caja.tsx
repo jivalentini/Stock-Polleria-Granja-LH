@@ -2,21 +2,25 @@ import { useCallback, useEffect, useState } from 'react'
 import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoPesos } from '../../lib/formato'
 import { fechaHora, TURNO_ETIQUETA, type CajaDia, type ResumenCaja } from '../../lib/caja'
+import { useAuth } from '../../auth/AuthProvider'
 import Vender from './Vender'
 import { ConsumoInterno, Salidas, Ventas } from './Movimientos'
+import DatosTicket from './DatosTicket'
 import { AbrirCaja, CerrarCaja, Cierres, DetalleCierre } from './Cierres'
 
-type Vista = 'vender' | 'ventas' | 'salidas' | 'consumo' | 'cerrar' | 'cierres'
-const VISTAS: { valor: Vista; texto: string; conCaja: boolean }[] = [
+type Vista = 'vender' | 'ventas' | 'salidas' | 'consumo' | 'cerrar' | 'cierres' | 'ticket'
+const VISTAS: { valor: Vista; texto: string; conCaja: boolean; soloAdmin?: boolean }[] = [
   { valor: 'vender', texto: 'Vender', conCaja: true },
   { valor: 'ventas', texto: 'Ventas del turno', conCaja: true },
   { valor: 'salidas', texto: 'Salidas de efectivo', conCaja: true },
   { valor: 'consumo', texto: 'Consumo interno', conCaja: false },
   { valor: 'cerrar', texto: 'Cerrar caja', conCaja: true },
   { valor: 'cierres', texto: 'Cierres anteriores', conCaja: false },
+  { valor: 'ticket', texto: 'Datos del ticket', conCaja: false, soloAdmin: true },
 ]
 
 export default function Caja() {
+  const { perfil } = useAuth()
   const [caja, setCaja] = useState<CajaDia | null | undefined>(undefined)   // undefined = cargando
   const [resumen, setResumen] = useState<ResumenCaja | null>(null)
   const [vista, setVista] = useState<Vista>('vender')
@@ -44,7 +48,7 @@ export default function Caja() {
     }
   }, [cargar])
 
-  const vistas = VISTAS.filter((v) => caja || !v.conCaja)
+  const vistas = VISTAS.filter((v) => (caja || !v.conCaja) && (!v.soloAdmin || perfil?.rol === 'admin'))
   const actual = vistas.some((v) => v.valor === vista) ? vista : 'cierres'
   const deOtroDia = caja && new Date(caja.abierta_at).toDateString() !== new Date().toDateString()
 
@@ -80,6 +84,7 @@ export default function Caja() {
             <CerrarCaja caja={caja} resumen={resumen} onCerrada={(c) => { setRecienCerrada(c); setVista('cierres'); cargar() }} />
           )}
           {actual === 'cierres' && <Cierres />}
+          {actual === 'ticket' && <DatosTicket />}
         </>
       )}
       {recienCerrada && <DetalleCierre caja={recienCerrada} onCerrar={() => setRecienCerrada(null)} />}

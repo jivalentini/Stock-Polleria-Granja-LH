@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoPesos } from '../../lib/formato'
 import { centavos, MEDIOS, num, useProductos } from '../../lib/caja'
+import { useTicket } from '../../components/Ticket'
 import type { Cliente, MedioPago } from '../../lib/tipos'
 import { GrillaProductos, itemsDe, ListaElegidos, sinStock, totalCentavos, type Cantidades } from './SelectorProductos'
 
@@ -16,7 +17,8 @@ export default function Vender({ onVenta }: { onVenta: () => void }) {
   const [pagaCon, setPagaCon] = useState('')
   const [cliente, setCliente] = useState<Cliente | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<{ ventaId: number; texto: string } | null>(null)
+  const { imprimir, ticket, error: errorTicket, preparando } = useTicket()
   const [enviando, setEnviando] = useState(false)
 
   // Si se corta internet y el cajero reintenta la misma venta, la clave evita que se cargue dos veces.
@@ -53,7 +55,10 @@ export default function Vender({ onVenta }: { onVenta: () => void }) {
     recargar()
     // sin código = no hubo respuesta de la base (internet)
     if (error) return setError(error.code ? mensajeError(error) : 'Se cortó la conexión. Volvé a tocar Cobrar sin cambiar nada: la venta no se carga dos veces.')
-    setAviso(`Venta #${data.venta_id} registrada: ${formatoPesos(data.total)}.${vuelto && vuelto > 0 ? ` Vuelto: ${formatoPesos(vuelto / 100)}.` : ''}`)
+    setAviso({
+      ventaId: data.venta_id,
+      texto: `Venta #${data.venta_id} registrada: ${formatoPesos(data.total)}.${vuelto && vuelto > 0 ? ` Vuelto: ${formatoPesos(vuelto / 100)}.` : ''}`,
+    })
     limpiar()
     onVenta()
   }
@@ -120,11 +125,18 @@ export default function Vender({ onVenta }: { onVenta: () => void }) {
 
         {faltantes.length > 0 && <p className="error">No alcanza el stock de {faltantes.map((p) => p.nombre).join(', ')}.</p>}
         {(error ?? errorProductos) && <p className="error" role="alert">{error ?? errorProductos}</p>}
-        {aviso && <p className="positivo" role="status">{aviso}</p>}
+        {aviso && (
+          <div className="venta-hecha">
+            <p className="positivo" role="status">{aviso.texto}</p>
+            <button type="button" className="secundario" disabled={preparando} onClick={() => imprimir(aviso.ventaId)}>Imprimir ticket</button>
+          </div>
+        )}
+        {aviso && errorTicket && <p className="error" role="alert">{errorTicket}</p>}
         <button type="submit" className="cobrar" disabled={enviando || items.length === 0 || faltantes.length > 0 || resta !== 0}>
           {enviando ? 'Guardando…' : `Cobrar ${formatoPesos(total / 100)}`}
         </button>
       </form>
+      {ticket}
     </div>
   )
 }

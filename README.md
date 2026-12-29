@@ -23,7 +23,7 @@ Orden = prioridad.
 9. **Resumen mensual y estadísticas:** ventas por mes, comparación con meses anteriores, productos más vendidos, resultado positivo/negativo.
 10. **Fiado / cuenta corriente:** lo que debe cada cliente, marcar pagos (parciales o totales).
 11. **Caja / punto de venta del local:** atender al público, cargar productos, descontar stock, imprimir ticket.
-12. **Ticketera térmica:** conectar más adelante (falta marca/modelo).
+12. **Ticketera térmica:** conectar más adelante (80 mm; falta marca/modelo).
 
 > Pueden aparecer requisitos nuevos; agregarlos acá.
 
@@ -79,7 +79,7 @@ Funciones previstas: `crear_pedido`, `crear_pedido_publico`, `cancelar_pedido` (
 ## 4. Ticketera
 
 Orden de preferencia:
-1. `window.print()` con CSS para 58 u 80 mm (ticketera instalada como impresora en la PC de caja). **Empezar por acá.**
+1. `window.print()` con CSS para 80 mm (ticketera instalada como impresora en la PC de caja). **Implementado.**
 2. WebUSB / Web Serial con ESC/POS (sin diálogo, abre cajón; solo Chrome).
 3. QZ Tray (puente local, más robusto).
 
@@ -140,6 +140,7 @@ El resto de los usuarios se crean igual en Authentication y se les asigna rol de
 - Con la caja abierta, el cajero puede anular ventas (con motivo) y salidas. Cerrada, no se toca más.
 - **Consumo interno:** descuenta stock con un motivo y no suma plata. También se puede anular.
 - El dinero de los pedidos **no entra en la caja**: se ve en *Cobros por reparto* (solo admin), por día de entrega. Si se entrega un pedido sin asignarle reparto, figura en un renglón aparte.
+- **Ticket opcional (no fiscal):** la venta se cobra igual que siempre y no imprime nada; si lo piden, *Imprimir ticket* aparece junto al aviso de venta registrada, y se puede reimprimir desde *Ventas del turno* o desde un cierre. Papel de 80 mm con `window.print()`. Nombre del local y textos: Caja → *Datos del ticket* (solo admin).
 - Mercado Pago se marca a mano hasta tener la integración.
 
 ### Publicar en GitHub Pages
@@ -198,7 +199,8 @@ src/
 - [ ] **Fase 3 — Local:** punto de venta, apertura/cierre de caja, ticket por `window.print()`.
   - [x] Caja: abrir y cerrar por turno, vender con pago combinado y vuelto, anular ventas, salidas de efectivo, consumo interno y cierres anteriores.
   - [x] Cobros por reparto y por día (admin).
-  - [ ] Ticket: falta que el cliente defina tamaño y si necesita factura de ARCA.
+  - [x] Ticket opcional de 80 mm, no fiscal.
+  - [ ] Probar el ticket en la ticketera real y definir si necesitan factura de ARCA.
 - [ ] **Fase 4 — Cuentas:** fiado y pagos.
   - [x] Cuenta corriente por cliente (Clientes → Cuenta): sumar deuda a mano con motivo, registrar pagos parciales o totales, historial con saldo.
 - [ ] **Fase 5 — Reportes:** resumen mensual y estadísticas.
