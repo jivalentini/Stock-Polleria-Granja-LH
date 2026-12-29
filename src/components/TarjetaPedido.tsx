@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { formatoCantidad, formatoPesos } from '../lib/formato'
-import { ESTADO_ETIQUETA, MEDIO_ETIQUETA, linkMapa, linkWhatsApp, type Pedido } from '../lib/pedidos'
+import { ESTADO_ETIQUETA, MEDIO_ETIQUETA, linkMapa, linkWhatsApp, otraCuenta, type Pedido } from '../lib/pedidos'
 
 /** Datos de un pedido: cliente, entrega, productos y total. Las acciones van como children. */
 export default function TarjetaPedido({ pedido: p, reparto, children }: { pedido: Pedido; reparto?: string; children?: ReactNode }) {
   const wa = linkWhatsApp(p.entrega_telefono)
+  const cuenta = otraCuenta(p)
   const mapa = linkMapa(p.entrega_direccion, p.entrega_localidad)
   return (
     <article className={`pedido estado-${p.estado}`}>
@@ -18,6 +19,7 @@ export default function TarjetaPedido({ pedido: p, reparto, children }: { pedido
 
       <div className="cliente">
         <strong>{p.entrega_nombre}</strong>
+        {cuenta && <span className="nota">⚠️ Está en la cuenta de {cuenta} (mismo teléfono). Revisalo antes de fiar.</span>}
         {p.entrega_telefono && (
           <span>
             {p.entrega_telefono}

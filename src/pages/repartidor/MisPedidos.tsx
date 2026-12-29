@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoPesos } from '../../lib/formato'
 import { escucharPedidos, MEDIO_ETIQUETA, SELECT_PEDIDO, type Pedido } from '../../lib/pedidos'
@@ -12,13 +12,17 @@ export default function MisPedidos() {
   const [error, setError] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState<number | null>(null)
 
+  // Si dos cargas se cruzan, vale solo la última pedida: una respuesta vieja no puede tapar un pedido nuevo.
+  const ultima = useRef(0)
   const cargar = useCallback(async () => {
+    const esta = ++ultima.current
     const hoy = new Date()
     hoy.setHours(0, 0, 0, 0)
     const [a, h] = await Promise.all([
       supabase.from('pedidos').select(SELECT_PEDIDO).in('estado', ['pendiente', 'preparado', 'en_reparto']).order('created_at'),
       supabase.from('pedidos').select(SELECT_PEDIDO).eq('estado', 'entregado').gte('entregado_at', hoy.toISOString()).order('entregado_at', { ascending: false }),
     ])
+    if (esta !== ultima.current) return
     if (a.error) setError(mensajeError(a.error))
     else setPedidos(a.data as unknown as Pedido[])
     if (h.data) setHechos(h.data as unknown as Pedido[])

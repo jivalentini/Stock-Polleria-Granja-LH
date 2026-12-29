@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { supabase, mensajeError } from '../../lib/supabase'
+import { supabase, mensajeError, nuevaClave } from '../../lib/supabase'
 import { formatoPesos } from '../../lib/formato'
 import { centavos, MEDIOS, num, useProductos } from '../../lib/caja'
 import { useTicket } from '../../components/Ticket'
 import type { Cliente, MedioPago } from '../../lib/tipos'
 import { GrillaProductos, itemsDe, ListaElegidos, sinStock, totalCentavos, type Cantidades } from './SelectorProductos'
-
-const nuevaClave = () => crypto.randomUUID?.() ?? null
 
 /** Venta del mostrador. Stock, precios y total los resuelve registrar_venta_local en la base. */
 export default function Vender({ onVenta }: { onVenta: () => void }) {

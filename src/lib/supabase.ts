@@ -11,6 +11,9 @@ export const supabase = createClient(url ?? 'http://localhost', anonKey ?? 'falt
   auth: { persistSession: true, autoRefreshToken: true },
 })
 
+/** Identifica un intento de guardado: si se reintenta con la misma clave, la base no lo carga dos veces. */
+export const nuevaClave = (): string | null => crypto.randomUUID?.() ?? null
+
 /** Mensaje legible para mostrar al usuario a partir de un error de Supabase. */
 export function mensajeError(e: unknown): string {
   if (e && typeof e === 'object' && 'message' in e) return String((e as { message: unknown }).message)

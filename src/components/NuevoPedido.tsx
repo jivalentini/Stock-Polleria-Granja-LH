@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { supabase, mensajeError } from '../lib/supabase'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { supabase, mensajeError, nuevaClave } from '../lib/supabase'
 import { formatoCantidad, formatoPesos } from '../lib/formato'
 import type { Cliente, Producto, Reparto } from '../lib/tipos'
 
@@ -55,6 +55,12 @@ export default function NuevoPedido({ onCerrar, onCreado }: { onCerrar: () => vo
     return () => clearTimeout(t)
   }, [items])
 
+  // Si se corta internet y se reintenta el mismo pedido, la clave evita que se cargue dos veces.
+  const clave = useRef<string | null>(null)
+  useEffect(() => {
+    clave.current = nuevaClave()
+  }, [cantidades, clienteId, repartoId, notas])
+
   const cliente = clientes.find((c) => c.id === clienteId) ?? null
   const q = buscar.toLowerCase()
   const candidatos = q
@@ -81,9 +87,11 @@ export default function NuevoPedido({ onCerrar, onCreado }: { onCerrar: () => vo
       p_items: items,
       p_reparto_id: repartoId ? Number(repartoId) : null,
       p_notas: notas || null,
+      p_clave: clave.current,
     })
     setEnviando(false)
-    if (error) return setError(mensajeError(error))
+    // sin código = no hubo respuesta de la base (internet)
+    if (error) return setError(error.code ? mensajeError(error) : 'Se cortó la conexión. Volvé a tocar Confirmar pedido sin cambiar nada: no se carga dos veces.')
     onCreado()
   }
 

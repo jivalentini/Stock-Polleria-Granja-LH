@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { supabase, mensajeError } from '../../lib/supabase'
+import { supabase, mensajeError, nuevaClave } from '../../lib/supabase'
 import { formatoCantidad, formatoPesos } from '../../lib/formato'
 import type { Unidad } from '../../lib/tipos'
 
@@ -22,6 +22,14 @@ export default function Catalogo() {
   const [enviando, setEnviando] = useState(false)
   const [confirmado, setConfirmado] = useState<{ pedido_id: number; total: number; aprox: boolean } | null>(null)
 
+  // Si se corta internet y se reintenta el mismo encargo, la clave evita que se cargue dos veces.
+  const clave = useRef<string | null>(null)
+  const cortado = useRef(false)
+  useEffect(() => {
+    clave.current = nuevaClave()
+    cortado.current = false
+  }, [cantidades, datos])
+
   const cargar = useCallback(async () => {
     const [c, l, cfg] = await Promise.all([
       supabase.rpc('catalogo_publico'),
@@ -36,7 +44,8 @@ export default function Catalogo() {
 
   useEffect(() => {
     cargar()
-    const t = setInterval(cargar, 60_000) // el stock se refresca solo cada minuto
+    // el stock se refresca solo cada minuto (salvo que haya un envío cortado para reintentar tal cual)
+    const t = setInterval(() => { if (!cortado.current) cargar() }, 60_000)
     return () => clearInterval(t)
   }, [cargar])
 
@@ -70,8 +79,15 @@ export default function Catalogo() {
       p_localidad_id: datos.localidad_id ? Number(datos.localidad_id) : null,
       p_items: elegidos.map((p) => ({ producto_id: p.id, cantidad: cant(p.id) })),
       p_notas: datos.notas || null,
+      p_clave: clave.current,
     })
     setEnviando(false)
+    if (error && !error.code) {
+      // sin código = no hubo respuesta de la base (internet)
+      cortado.current = true
+      setError('Se cortó la conexión. Volvé a tocar Enviar encargo sin cambiar nada: no se carga dos veces.')
+      return
+    }
     if (error) {
       setError(mensajeError(error))
       cargar() // por si el stock cambió mientras elegía

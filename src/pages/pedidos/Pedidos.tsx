@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase, mensajeError } from '../../lib/supabase'
 import { escucharPedidos, SELECT_PEDIDO, type Pedido } from '../../lib/pedidos'
 import type { EstadoPedido, Reparto } from '../../lib/tipos'
@@ -22,10 +22,14 @@ export default function Pedidos() {
   const [cancelando, setCancelando] = useState<{ id: number; motivo: string } | null>(null)
   const [nuevo, setNuevo] = useState(false)
 
+  // Si dos cargas se cruzan, vale solo la última pedida: una respuesta vieja no puede tapar un pedido nuevo.
+  const ultima = useRef(0)
   const cargar = useCallback(async () => {
+    const esta = ++ultima.current
     let q = supabase.from('pedidos').select(SELECT_PEDIDO).in('estado', ESTADOS[vista])
     q = vista === 'activos' ? q.order('created_at', { ascending: true }) : q.order('created_at', { ascending: false }).limit(100)
     const [p, r] = await Promise.all([q, supabase.from('repartos').select('*').order('nombre')])
+    if (esta !== ultima.current) return
     if (p.error) setError(mensajeError(p.error))
     else setPedidos(p.data as unknown as Pedido[])
     if (r.data) setRepartos(r.data as Reparto[])

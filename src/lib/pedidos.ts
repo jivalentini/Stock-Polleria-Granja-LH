@@ -27,12 +27,13 @@ export interface Pedido {
   entregado_at: string | null
   cancelado_motivo: string | null
   pedido_items: ItemPedido[]
+  clientes: { nombre: string; apellido: string } | null
 }
 
 export const SELECT_PEDIDO =
   'id, cliente_id, reparto_id, estado, origen, medio_pago, cobrado, total, entrega_nombre, entrega_telefono, ' +
   'entrega_direccion, entrega_localidad, notas, created_at, entregado_at, cancelado_motivo, ' +
-  'pedido_items(id, cantidad, precio_unitario, subtotal, productos(nombre, unidad))'
+  'pedido_items(id, cantidad, precio_unitario, subtotal, productos(nombre, unidad)), clientes(nombre, apellido)'
 
 export const ESTADO_ETIQUETA: Record<EstadoPedido, string> = {
   pendiente: 'Pendiente',
@@ -50,13 +51,26 @@ export const MEDIO_ETIQUETA: Record<MedioPago, string> = {
   otro: 'Otro',
 }
 
+const comparable = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, ' ').trim().toLowerCase()
+
+/** Nombre del cliente al que se carga el pedido, solo si no coincide con el de la entrega (p. ej. teléfono compartido). */
+export function otraCuenta(p: Pedido): string | null {
+  if (!p.clientes) return null
+  const nombre = `${p.clientes.nombre} ${p.clientes.apellido}`.trim()
+  return comparable(nombre) === comparable(p.entrega_nombre) ? null : nombre
+}
+
 /** Llama a cada cambio en la tabla pedidos (Realtime respeta RLS: cada uno recibe solo lo que puede ver). */
 export function escucharPedidos(canal: string, alCambiar: () => void) {
   const ch = supabase
     .channel(canal)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'pedidos' }, () => alCambiar())
-    .subscribe()
+    // al conectar y al reconectar: trae lo que se cargó mientras no había conexión
+    .subscribe((estado) => { if (estado === 'SUBSCRIBED') alCambiar() })
+  const alVolver = () => { if (document.visibilityState === 'visible') alCambiar() }
+  document.addEventListener('visibilitychange', alVolver)
   return () => {
+    document.removeEventListener('visibilitychange', alVolver)
     supabase.removeChannel(ch)
   }
 }
