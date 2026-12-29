@@ -23,7 +23,10 @@ export default function Repartos() {
   async function guardar(e: FormEvent) {
     e.preventDefault()
     if (!editando) return
-    const d = { ...editando.datos, zona: editando.datos.zona || null, mp_caja_id: editando.datos.mp_caja_id || null }
+    setError(null)
+    // Solo las columnas editables: la base rechaza el update si se manda el id.
+    const { nombre, zona, mp_caja_id, activo } = editando.datos
+    const d = { nombre: nombre.trim(), zona: zona?.trim() || null, mp_caja_id: mp_caja_id?.trim() || null, activo }
     const { error } = editando.id
       ? await supabase.from('repartos').update(d).eq('id', editando.id)
       : await supabase.from('repartos').insert(d)
@@ -32,22 +35,30 @@ export default function Repartos() {
     cargar()
   }
 
+  const abrir = (id: number | null, datos: Borrador) => {
+    setError(null)
+    setEditando({ id, datos })
+  }
+  const cerrar = () => {
+    setError(null)
+    setEditando(null)
+  }
   const set = (c: Partial<Borrador>) => editando && setEditando({ ...editando, datos: { ...editando.datos, ...c } })
 
   return (
     <section>
       <div className="encabezado">
         <h1>Repartos</h1>
-        <button onClick={() => setEditando({ id: null, datos: VACIO })}>+ Nuevo reparto</button>
+        <button onClick={() => abrir(null, VACIO)}>+ Nuevo reparto</button>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && !editando && <p className="error">{error}</p>}
       <table>
         <thead><tr><th>Reparto</th><th>Zona</th><th>Caja Mercado Pago</th><th></th></tr></thead>
         <tbody>
           {repartos.map((r) => (
             <tr key={r.id} className={r.activo ? '' : 'inactivo'}>
               <td>{r.nombre}</td><td>{r.zona}</td><td>{r.mp_caja_id ?? '—'}</td>
-              <td className="acciones"><button className="secundario" onClick={() => setEditando({ id: r.id, datos: { ...r } })}>Editar</button></td>
+              <td className="acciones"><button className="secundario" onClick={() => abrir(r.id, r)}>Editar</button></td>
             </tr>
           ))}
           {repartos.length === 0 && <tr><td colSpan={4} className="vacio">Todavía no cargaste repartos.</td></tr>}
@@ -55,15 +66,16 @@ export default function Repartos() {
       </table>
 
       {editando && (
-        <div className="modal" onClick={() => setEditando(null)}>
+        <div className="modal" onClick={cerrar}>
           <form className="tarjeta" onClick={(e) => e.stopPropagation()} onSubmit={guardar}>
             <h2>{editando.id ? 'Editar reparto' : 'Nuevo reparto'}</h2>
             <label>Nombre<input required value={editando.datos.nombre} onChange={(e) => set({ nombre: e.target.value })} /></label>
-            <label>Zona que cubre<input value={editando.datos.zona ?? ''} onChange={(e) => set({ zona: e.target.value })} /></label>
+            <label>Zona que cubre (opcional, solo descriptiva)<input value={editando.datos.zona ?? ''} onChange={(e) => set({ zona: e.target.value })} /></label>
             <label>Caja / QR de Mercado Pago (opcional)<input value={editando.datos.mp_caja_id ?? ''} onChange={(e) => set({ mp_caja_id: e.target.value })} /></label>
             <label className="check"><input type="checkbox" checked={editando.datos.activo} onChange={(e) => set({ activo: e.target.checked })} /> Activo</label>
+            {error && <p className="error">{error}</p>}
             <div className="acciones">
-              <button type="button" className="secundario" onClick={() => setEditando(null)}>Cancelar</button>
+              <button type="button" className="secundario" onClick={cerrar}>Cancelar</button>
               <button type="submit">Guardar</button>
             </div>
           </form>
