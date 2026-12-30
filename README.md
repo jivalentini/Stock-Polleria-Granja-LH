@@ -41,6 +41,7 @@ Orden = prioridad.
 
 ### Una sola app, 4 vistas según rol
 
+- **super administrador** (uno solo): todo lo del admin, más los backups.
 - **admin:** productos, precios, stock, clientes, fiado, repartos, usuarios, estadísticas.
 - **caja:** punto de venta del local, cierre de caja, ticket.
 - **repartidor** (uno por reparto): sus pedidos en tiempo real, cambiar estado (entregado / cobrado).
@@ -59,7 +60,7 @@ Orden = prioridad.
 ## 3. Modelo de datos (borrador)
 
 - `configuracion` — nombre del local, logo, datos del ticket (para poder clonar el sistema a otro cliente).
-- `perfiles` — usuario (auth.users) → rol (`admin` | `caja` | `repartidor`) y `reparto_id`.
+- `perfiles` — usuario (auth.users) → rol (`super_admin` | `admin` | `caja` | `repartidor`) y `reparto_id`.
 - `repartos` — los 3 repartos (nombre, zona, cuenta/caja de Mercado Pago asociada).
 - `categorias` — apartados de la lista (nombre, aclaración, orden).
 - `productos` — nombre, unidad (kg / unidad), precio, stock actual, stock mínimo, activo, apartado, posición e imagen.
@@ -113,17 +114,19 @@ npx supabase db push          # aplica supabase/migrations/*
 npm run dev
 ```
 
-### Primer administrador
+### Primer usuario (super administrador)
 
 1. Supabase → Authentication → Users → *Add user* (email + contraseña). Desactivar el registro público (*Authentication → Sign In / Providers → Allow new users to sign up*: off).
 2. En el SQL Editor:
 
 ```sql
 insert into perfiles (id, nombre, rol)
-select id, 'NOMBRE', 'admin' from auth.users where email = 'EMAIL_DEL_ADMIN';
+select id, 'NOMBRE', 'super_admin' from auth.users where email = 'EMAIL_DEL_ADMIN';
 ```
 
 El resto de los usuarios se crean igual en Authentication y se les asigna rol desde la app (Usuarios).
+
+Hay un único super administrador y es el único que ve, descarga y restaura backups (lo controla la base, no solo el menú). Ese rol se asigna solo por SQL: un admin no puede dárselo ni modificar a quien lo tiene. Al restaurar un backup, quien restaura sigue siendo el super administrador aunque el archivo sea anterior a este rol.
 
 ### Decisiones tomadas en Fase 1
 
@@ -162,11 +165,11 @@ Compila con la subruta `/Stock-Polleria-Granja-LH/` en `dist-pages/` y sube solo
 
 ### Backups (plan gratis de Supabase)
 
-Admin → **Backups** → *Descargar backup* baja a la PC un `.json` con todos los datos: productos con sus imágenes, stock y movimientos, clientes y fiado, pedidos, ventas, cajas, repartos, localidades, roles de usuario y configuración. **No** incluye las cuentas de Supabase Auth (emails y contraseñas).
+Solo el super administrador: **Backups** → *Descargar backup* baja a la PC un `.json` con todos los datos: productos con sus imágenes, stock y movimientos, clientes y fiado, pedidos, ventas, cajas, repartos, localidades, roles de usuario y configuración. **No** incluye las cuentas de Supabase Auth (emails y contraseñas).
 
 *Restaurar* reemplaza **todos** los datos por los del archivo: pide escribir `RESTAURAR` y antes descarga automáticamente una copia del estado actual.
 
-Para recuperar en un proyecto Supabase nuevo: aplicar las migraciones, crear el usuario admin y su perfil (ver arriba), entrar a la app y restaurar. Los demás usuarios se vuelven a crear en Authentication y se les asigna rol.
+Para recuperar en un proyecto Supabase nuevo: aplicar las migraciones, crear el super administrador y su perfil (ver arriba), entrar a la app y restaurar. Los demás usuarios se vuelven a crear en Authentication y se les asigna rol.
 
 ### Secrets de GitHub (para backups)
 
@@ -201,7 +204,7 @@ src/
   - [ ] Aplicar migraciones en Supabase (`supabase db push`) y crear el primer admin.
 - [ ] **Fase 2 — Pedidos:** carga de pedidos con aviso de stock, vista repartidor en tiempo real, página pública.
   - [x] Página pública de encargos (`/`): stock disponible, precio, total (aproximado en productos por kilo), nombre, teléfono, dirección y localidad. Descuenta stock al enviarse. El reparto lo asigna el local, salvo que la localidad tenga reparto automático (Repartos y localidades).
-  - [x] Backups manuales desde la app (descargar / restaurar).
+  - [x] Backups manuales desde la app (descargar / restaurar), solo para el super administrador.
   - [x] Apartado Pedidos (admin y caja): encargos web y pedidos del local en tiempo real, asignar reparto, preparado / en reparto / entregado con medio de pago, cancelar (devuelve stock). Alta de pedido con aviso de stock en vivo.
   - [x] Vista del repartidor: solo sus pedidos en tiempo real, WhatsApp y mapa, "Lo llevo" y entregado con medio de pago, resumen de cobros del día.
   - [x] Botón en el menú para abrir y copiar el enlace de la página de encargos.

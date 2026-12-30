@@ -1,4 +1,7 @@
 \set ON_ERROR_STOP 1
+-- desde acá el usuario Admin es super administrador (los backups son solo suyos)
+reset role;
+update perfiles set rol = 'super_admin' where nombre = 'Admin';
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000c',false);
 set role authenticated;
 select saldo from clientes where id = 2;

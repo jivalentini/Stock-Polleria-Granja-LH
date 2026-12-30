@@ -3,7 +3,7 @@
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-0000000000a1', 'admin@x'), ('00000000-0000-0000-0000-0000000000c1', 'caja@x');
 insert into perfiles (id, nombre, rol) values
-  ('00000000-0000-0000-0000-0000000000a1', 'Admin', 'admin'), ('00000000-0000-0000-0000-0000000000c1', 'Caja', 'caja');
+  ('00000000-0000-0000-0000-0000000000a1', 'Admin', 'super_admin'), ('00000000-0000-0000-0000-0000000000c1', 'Caja', 'caja');
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 
 -- un producto anterior con un pedido pendiente, y un backup "viejo" (sin apartados ni reserva)

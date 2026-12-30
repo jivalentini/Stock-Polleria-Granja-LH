@@ -1,4 +1,4 @@
-export type Rol = 'admin' | 'caja' | 'repartidor'
+export type Rol = 'super_admin' | 'admin' | 'caja' | 'repartidor'
 export type Unidad = 'kg' | 'unidad'
 export type MedioPago = 'efectivo' | 'mercado_pago' | 'transferencia' | 'fiado' | 'otro'
 export type EstadoPedido = 'pendiente' | 'preparado' | 'en_reparto' | 'entregado' | 'cancelado'
@@ -67,7 +67,11 @@ export interface DatosTicket {
 }
 
 export const ROL_ETIQUETA: Record<Rol, string> = {
+  super_admin: 'Super administrador',
   admin: 'Administrador',
   caja: 'Caja del local',
   repartidor: 'Repartidor',
 }
+
+/** El super administrador puede todo lo que puede un admin (la base aplica la misma regla). */
+export const esAdmin = (rol?: Rol) => rol === 'admin' || rol === 'super_admin'

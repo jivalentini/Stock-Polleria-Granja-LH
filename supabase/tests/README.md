@@ -12,6 +12,8 @@ for t in cuenta encargos caja; do psql -d prueba -f supabase/tests/pruebas_$t.sq
 
 Con otra base recién creada (stub + migraciones), `pruebas_categorias.sql` debe terminar en "CATEGORIAS OK": apartados, imágenes, `datos/granja-lh.sql` y backups.
 
+Con otra más, `pruebas_super_admin.sql` debe terminar en "SUPER ADMIN OK": un admin no ve backups ni puede tocar al super administrador, y el rol se conserva al restaurar archivos anteriores.
+
 La última consulta de `pruebas.sql` debe dar `ok = t` en todos los productos (stock = suma de movimientos).
 
 ## Carga simultánea (`concurrencia/`)

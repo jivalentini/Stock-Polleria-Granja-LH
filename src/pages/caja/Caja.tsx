@@ -3,6 +3,7 @@ import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoPesos } from '../../lib/formato'
 import { fechaHora, TURNO_ETIQUETA, type CajaDia, type ResumenCaja } from '../../lib/caja'
 import { useAuth } from '../../auth/AuthProvider'
+import { esAdmin } from '../../lib/tipos'
 import Vender from './Vender'
 import { ConsumoInterno, Salidas, Ventas } from './Movimientos'
 import DatosTicket from './DatosTicket'
@@ -48,7 +49,7 @@ export default function Caja() {
     }
   }, [cargar])
 
-  const vistas = VISTAS.filter((v) => (caja || !v.conCaja) && (!v.soloAdmin || perfil?.rol === 'admin'))
+  const vistas = VISTAS.filter((v) => (caja || !v.conCaja) && (!v.soloAdmin || esAdmin(perfil?.rol)))
   const actual = vistas.some((v) => v.valor === vista) ? vista : 'cierres'
   const deOtroDia = caja && new Date(caja.abierta_at).toDateString() !== new Date().toDateString()
 

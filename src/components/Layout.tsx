@@ -3,17 +3,21 @@ import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../auth/AuthProvider'
 import { ROL_ETIQUETA, type Rol } from '../lib/tipos'
 
-const MENU: Record<Rol, { a: string; texto: string }[]> = {
-  admin: [
-    { a: '/pedidos', texto: 'Pedidos' },
-    { a: '/caja', texto: 'Caja' },
-    { a: '/admin/cobros', texto: 'Cobros por reparto' },
-    { a: '/admin/productos', texto: 'Productos y stock' },
-    { a: '/admin/clientes', texto: 'Clientes' },
-    { a: '/admin/repartos', texto: 'Repartos y localidades' },
-    { a: '/admin/usuarios', texto: 'Usuarios' },
-    { a: '/admin/backups', texto: 'Backups' },
-  ],
+type Opcion = { a: string; texto: string }
+
+const MENU_ADMIN: Opcion[] = [
+  { a: '/pedidos', texto: 'Pedidos' },
+  { a: '/caja', texto: 'Caja' },
+  { a: '/admin/cobros', texto: 'Cobros por reparto' },
+  { a: '/admin/productos', texto: 'Productos y stock' },
+  { a: '/admin/clientes', texto: 'Clientes' },
+  { a: '/admin/repartos', texto: 'Repartos y localidades' },
+  { a: '/admin/usuarios', texto: 'Usuarios' },
+]
+
+const MENU: Record<Rol, Opcion[]> = {
+  super_admin: [...MENU_ADMIN, { a: '/admin/backups', texto: 'Backups' }],
+  admin: MENU_ADMIN,
   caja: [{ a: '/pedidos', texto: 'Pedidos' }, { a: '/caja', texto: 'Caja' }, { a: '/admin/clientes', texto: 'Clientes' }],
   repartidor: [{ a: '/repartidor', texto: 'Mis pedidos' }],
 }

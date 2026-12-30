@@ -3,6 +3,7 @@ import { supabase, mensajeError } from '../../lib/supabase'
 import { formatoPesos } from '../../lib/formato'
 import { centavos, fechaHora, num, TURNO_ETIQUETA, type CajaDia, type ResumenCaja, type Turno } from '../../lib/caja'
 import { useAuth } from '../../auth/AuthProvider'
+import { esAdmin } from '../../lib/tipos'
 import { Salidas, Ventas } from './Movimientos'
 
 export function Diferencia({ monto }: { monto: number }) {
@@ -141,7 +142,7 @@ export function Cierres() {
 
   useEffect(() => {
     // Solo el admin puede leer los nombres de los demás usuarios
-    if (perfil?.rol !== 'admin') return
+    if (!esAdmin(perfil?.rol)) return
     supabase.from('perfiles').select('id, nombre')
       .then(({ data }) => setNombres(Object.fromEntries((data ?? []).map((p) => [p.id, p.nombre]))))
   }, [perfil?.rol])

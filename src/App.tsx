@@ -36,8 +36,10 @@ export default function App() {
                 <Route path="/admin/productos" element={<Productos />} />
                 <Route path="/admin/repartos" element={<Repartos />} />
                 <Route path="/admin/usuarios" element={<Usuarios />} />
-                <Route path="/admin/backups" element={<Backups />} />
                 <Route path="/admin/cobros" element={<Cobros />} />
+              </Route>
+              <Route element={<RequireRol roles={['super_admin']} />}>
+                <Route path="/admin/backups" element={<Backups />} />
               </Route>
               <Route element={<RequireRol roles={['admin', 'caja']} />}>
                 <Route path="/admin/clientes" element={<Clientes />} />

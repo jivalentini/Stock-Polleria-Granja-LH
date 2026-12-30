@@ -48,6 +48,8 @@ export default function Usuarios() {
     cargar()
   }
 
+  // El rol super_admin no se asigna desde la app; solo él edita su propio usuario (la base también lo controla)
+  const rolesAsignables = (Object.keys(ROL_ETIQUETA) as Rol[]).filter((r) => r !== 'super_admin' || editando?.rol === 'super_admin')
   const nombreReparto = (id: number | null) => repartos.find((r) => r.id === id)?.nombre ?? '—'
 
   return (
@@ -90,7 +92,9 @@ export default function Usuarios() {
               <td>{p.rol === 'repartidor' ? nombreReparto(p.reparto_id) : '—'}</td>
               <td>{p.activo ? 'Activo' : 'Sin acceso'}</td>
               <td className="acciones">
-                <button className="secundario" onClick={() => setEditando({ ...p, nuevo: false })}>Editar</button>
+                {(p.rol !== 'super_admin' || p.id === yo?.id) && (
+                  <button className="secundario" onClick={() => setEditando({ ...p, nuevo: false })}>Editar</button>
+                )}
               </td>
             </tr>
           ))}
@@ -105,7 +109,7 @@ export default function Usuarios() {
             <label>Rol
               <select value={editando.rol} disabled={editando.id === yo?.id}
                 onChange={(e) => setEditando({ ...editando, rol: e.target.value as Rol })}>
-                {(Object.keys(ROL_ETIQUETA) as Rol[]).map((r) => <option key={r} value={r}>{ROL_ETIQUETA[r]}</option>)}
+                {rolesAsignables.map((r) => <option key={r} value={r}>{ROL_ETIQUETA[r]}</option>)}
               </select>
             </label>
             {editando.rol === 'repartidor' && (

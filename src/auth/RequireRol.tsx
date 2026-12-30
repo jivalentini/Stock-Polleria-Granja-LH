@@ -1,14 +1,15 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useAuth } from './AuthProvider'
-import type { Rol } from '../lib/tipos'
+import { esAdmin, type Rol } from '../lib/tipos'
 
 export const INICIO_POR_ROL: Record<Rol, string> = {
+  super_admin: '/pedidos',
   admin: '/pedidos',
   caja: '/caja',
   repartidor: '/repartidor',
 }
 
-/** Deja pasar solo a usuarios logueados con alguno de los roles indicados. */
+/** Deja pasar solo a usuarios logueados con alguno de los roles indicados. Donde entra un admin, entra el super administrador. */
 export function RequireRol({ roles }: { roles: Rol[] }) {
   const { session, perfil, cargando, salir } = useAuth()
 
@@ -21,6 +22,7 @@ export function RequireRol({ roles }: { roles: Rol[] }) {
         <button onClick={salir}>Salir</button>
       </div>
     )
-  if (!roles.includes(perfil.rol)) return <Navigate to={INICIO_POR_ROL[perfil.rol]} replace />
+  const permitido = roles.includes(perfil.rol) || (esAdmin(perfil.rol) && roles.includes('admin'))
+  if (!permitido) return <Navigate to={INICIO_POR_ROL[perfil.rol]} replace />
   return <Outlet />
 }
