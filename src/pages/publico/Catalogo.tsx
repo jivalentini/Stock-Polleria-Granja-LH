@@ -20,6 +20,7 @@ export default function Catalogo() {
   const [items, setItems] = useState<ItemCatalogo[]>([])
   const [localidades, setLocalidades] = useState<Localidad[]>([])
   const [local, setLocal] = useState<Local | null>(null)
+  const logo = urlLogo(local)
   const [vista, setVista] = useState<'encargo' | 'precios'>('encargo')
   const [cantidades, setCantidades] = useState<Record<number, string>>({})
   const [datos, setDatos] = useState({ nombre: '', telefono: '', direccion: '', localidad_id: '', notas: '' })
@@ -145,7 +146,10 @@ export default function Catalogo() {
               const elegido = cant(p.id)
               return (
                 <li key={p.id} className={disp <= 0 ? 'sin-stock' : elegido > 0 ? 'elegido' : ''}>
-                  {p.imagen && <img src={urlImagen(p.imagen)} alt="" loading="lazy" />}
+                  <div className="foto">
+                    {p.imagen ? <img src={urlImagen(p.imagen)} alt="" loading="lazy" /> : logo && <img className="logo" src={logo} alt="" />}
+                  </div>
+                  <div className="datos">
                   <strong>{p.nombre}</strong>
                   {p.descripcion && <span className="ayuda">{p.descripcion}</span>}
                   <span className="precio">{formatoPrecio(p.precio)}{p.unidad === 'kg' && <small> / kg</small>}</span>
@@ -169,6 +173,7 @@ export default function Catalogo() {
                       {p.unidad === 'kg' && '≈ '}{formatoPesos(Math.round(elegido * Number(p.precio) * 100) / 100)}
                     </span>
                   )}
+                  </div>
                 </li>
               )
             })}
@@ -244,13 +249,16 @@ export default function Catalogo() {
   )
 }
 
-/** Logo y nombre salen de la tabla configuracion. Un logo sin https:// es un archivo de public/. */
+/** El logo sale de la tabla configuracion. Sin https:// es un archivo de public/. */
+const urlLogo = (local: Local | null) =>
+  local?.logo_url ? (/^https?:/.test(local.logo_url) ? local.logo_url : `${import.meta.env.BASE_URL}${local.logo_url}`) : null
+
 function Portada({ local }: { local: Local | null }) {
-  const logo = local?.logo_url
+  const logo = urlLogo(local)
   return (
     <header className="portada">
       {logo
-        ? <h1><img src={/^https?:/.test(logo) ? logo : `${import.meta.env.BASE_URL}${logo}`} alt={local.nombre_local} /></h1>
+        ? <h1><img src={logo} alt={local?.nombre_local} /></h1>
         : <h1>{local?.nombre_local || 'Encargos'}</h1>}
       <BotonWhatsApp local={local} />
     </header>

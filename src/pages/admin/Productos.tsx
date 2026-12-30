@@ -30,6 +30,7 @@ export default function Productos() {
   const [error, setError] = useState<string | null>(null)
   const [editando, setEditando] = useState<{ id: number | null; datos: Borrador } | null>(null)
   const [moviendo, setMoviendo] = useState<Producto | null>(null)
+  const [conImagen, setConImagen] = useState<Producto | null>(null)
   const [filtro, setFiltro] = useState('')
   const [categorias, setCategorias] = useState<{ id: number; nombre: string }[]>([])
   const [guardando, setGuardando] = useState(false)
@@ -108,7 +109,7 @@ export default function Productos() {
       <input placeholder="Buscar…" value={filtro} onChange={(e) => setFiltro(e.target.value)} />
       {error && !editando && <p className="error">{error}</p>}
 
-      <table>
+      <table className="tabla-productos">
         <thead>
           <tr>
             <th>Producto</th><th>Precio</th><th>Stock</th><th>Mínimo</th><th>Reserva local</th><th>Web</th><th></th>
@@ -120,14 +121,15 @@ export default function Productos() {
           <tr className="grupo"><th colSpan={7} scope="rowgroup">{g.nombre}</th></tr>
           {g.productos.map((p) => (
             <tr key={p.id} className={!p.activo ? 'inactivo' : Number(p.stock) <= Number(p.stock_minimo) ? 'alerta' : ''}>
-              <td>{p.imagen && <img className="miniatura" src={urlImagen(p.imagen)} alt="" loading="lazy" />}{p.nombre}{!p.activo && ' (inactivo)'}</td>
+              <td>{p.imagen ? <img className="miniatura" src={urlImagen(p.imagen)} alt="" loading="lazy" /> : <span className="miniatura" />}{p.nombre}{!p.activo && ' (inactivo)'}</td>
               <td>{formatoPesos(p.precio)} / {p.unidad === 'kg' ? 'kg' : 'u.'}</td>
-              <td>{formatoCantidad(p.stock, p.unidad)}</td>
-              <td>{formatoCantidad(p.stock_minimo, p.unidad)}</td>
-              <td>{Number(p.reserva_local) > 0 ? formatoCantidad(p.reserva_local, p.unidad) : '—'}</td>
-              <td>{p.visible_web ? 'Sí' : 'No'}</td>
+              <td data-titulo="Stock">{formatoCantidad(p.stock, p.unidad)}</td>
+              <td data-titulo="Mínimo">{formatoCantidad(p.stock_minimo, p.unidad)}</td>
+              <td data-titulo="Reserva">{Number(p.reserva_local) > 0 ? formatoCantidad(p.reserva_local, p.unidad) : '—'}</td>
+              <td data-titulo="Web">{p.visible_web ? 'Sí' : 'No'}</td>
               <td className="acciones">
                 <button className="secundario" onClick={() => setMoviendo(p)}>Stock</button>
+                <button className="secundario" onClick={() => setConImagen(p)}>Imagen</button>
                 <button className="secundario" onClick={() => { setError(null); setEditando({ id: p.id, datos: aBorrador(p) }) }}>Editar</button>
               </td>
             </tr>
@@ -215,6 +217,9 @@ export default function Productos() {
         </div>
       )}
 
+      {conImagen && (
+        <ImagenProducto producto={conImagen} onCerrar={() => setConImagen(null)} onListo={() => { setConImagen(null); cargar() }} />
+      )}
       {moviendo && (
         <MovimientoStock producto={moviendo} onCerrar={() => setMoviendo(null)} onListo={() => { setMoviendo(null); cargar() }} />
       )}
@@ -222,7 +227,49 @@ export default function Productos() {
   )
 }
 
-function CampoImagen({ imagen, foto, onCambio }: {
+/** Cambia solo la imagen, sin pasar por el resto de los datos del producto. */
+function ImagenProducto({ producto, onCerrar, onListo }: { producto: Producto; onCerrar: () => void; onListo: () => void }) {
+  const [cambio, setCambio] = useState<{ imagen: string | null; foto: File | null }>({ imagen: producto.imagen, foto: null })
+  const [error, setError] = useState<string | null>(null)
+  const [guardando, setGuardando] = useState(false)
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    setError(null)
+    setGuardando(true)
+    let nueva: string | null = null
+    try {
+      if (cambio.foto) nueva = await subirImagen(cambio.foto)
+      const { error } = await supabase.from('productos').update({ imagen: nueva ?? cambio.imagen }).eq('id', producto.id)
+      if (error) throw error
+    } catch (e) {
+      if (nueva) borrarImagen(nueva) // quedó sin usar
+      setError(mensajeError(e))
+      setGuardando(false)
+      return
+    }
+    if (producto.imagen) borrarImagen(producto.imagen)
+    onListo()
+  }
+
+  return (
+    <div className="modal" onClick={onCerrar}>
+      <form className="tarjeta" onClick={(e) => e.stopPropagation()} onSubmit={enviar}>
+        <h2>Imagen de {producto.nombre}</h2>
+        <CampoImagen grande imagen={cambio.imagen} foto={cambio.foto} onCambio={(c) => setCambio({ ...cambio, ...c })} />
+        <p className="ayuda">Es la foto que ven los clientes en la página de encargos. Desde el celular podés sacarla en el momento o elegirla de la galería.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="acciones">
+          <button type="button" className="secundario" onClick={onCerrar}>Cancelar</button>
+          <button type="submit" disabled={guardando || (!cambio.foto && cambio.imagen === producto.imagen)}>{guardando ? 'Guardando…' : 'Guardar'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function CampoImagen({ imagen, foto, onCambio, grande }: {
+  grande?: boolean
   imagen: string | null; foto: File | null; onCambio: (c: { imagen?: string | null; foto: File | null }) => void
 }) {
   const [vista, setVista] = useState<string | null>(null)
@@ -234,9 +281,9 @@ function CampoImagen({ imagen, foto, onCambio }: {
   }, [foto])
   const src = vista ?? (imagen && urlImagen(imagen))
   return (
-    <div className="campo-imagen">
+    <div className={`campo-imagen ${grande ? 'grande' : ''}`}>
       {src ? <img src={src} alt="Imagen del producto" /> : <span className="sin-imagen">Sin imagen</span>}
-      <label>Imagen (opcional)
+      <label>{grande ? 'Elegí una foto' : 'Imagen (opcional)'}
         <input type="file" accept="image/*" key={foto ? 'elegida' : 'vacia'}
           onChange={(e) => { const f = e.target.files?.[0]; if (f) onCambio({ foto: f }) }} />
       </label>

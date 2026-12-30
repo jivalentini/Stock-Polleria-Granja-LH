@@ -149,7 +149,7 @@ El resto de los usuarios se crean igual en Authentication y se les asigna rol de
 - Los productos se agrupan por apartado (`categorias`) en la página de encargos, la lista de precios, la caja y *Productos y stock*. Lo que no tiene apartado aparece en "Otros".
 - La página pública tiene dos vistas: *Hacer un encargo* y *Lista de precios*. Logo, teléfono (también para WhatsApp) y dirección salen de `configuracion`; un `logo_url` sin `https://` es un archivo de `public/`.
 - En la lista de precios, si todos los productos de un apartado se llaman `Columna - Fila` (p. ej. `Huevo N°1 - 3 maples`), se muestran como tabla.
-- Imagen por producto: Productos → *Editar*. La app la achica a 800 px y la guarda en Supabase Storage (bucket `productos`, lectura pública, solo el admin sube y borra).
+- Imagen por producto: Productos y stock → *Imagen* (al lado de *Stock*, solo admin). Sin imagen se ve el logo suave. La app la achica a 800 px y la guarda en Supabase Storage (bucket `productos`, lectura pública, solo el admin sube y borra).
 - `supabase/datos/granja-lh.sql` carga los apartados, precios y datos de contacto de Granja LH. Se corre una sola vez, después de las migraciones; los productos anteriores quedan inactivos.
 
 ### Publicar en GitHub Pages
