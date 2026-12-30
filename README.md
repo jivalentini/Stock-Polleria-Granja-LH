@@ -144,6 +144,7 @@ Hay un único super administrador y es el único que ve, descarga y restaura bac
 - Con la caja abierta, el cajero puede anular ventas (con motivo) y salidas. Cerrada, no se toca más.
 - **Consumo interno:** descuenta stock con un motivo y no suma plata. También se puede anular.
 - El dinero de los pedidos **no entra en la caja**: se ve en *Cobros por reparto* (solo admin), por día de entrega. Si se entrega un pedido sin asignarle reparto, figura en un renglón aparte.
+- **Fiado en *Cobros por reparto*:** cuando el cliente paga su cuenta, el monto pasa de *Fiado sin pagar* a *Fiado ya pagado* en el día y reparto del pedido. Los pagos se imputan a la deuda más vieja primero. No se suman a lo cobrado al entregar; los pagos en efectivo con la caja abierta cuentan en la caja del local.
 - **Ticket opcional (no fiscal):** la venta se cobra igual que siempre y no imprime nada; si lo piden, *Imprimir ticket* aparece junto al aviso de venta registrada, y se puede reimprimir desde *Ventas del turno* o desde un cierre. Papel de 80 mm con `window.print()`. Nombre del local y textos: Caja → *Datos del ticket* (solo admin).
 - Mercado Pago se marca a mano hasta tener la integración.
 

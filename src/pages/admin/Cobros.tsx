@@ -12,13 +12,14 @@ interface Fila {
   efectivo: number
   mercado_pago: number
   transferencia: number
-  fiado: number
+  fiado: number          // lo que todavía se debe
+  fiado_pagado: number   // se fió ese día y el cliente lo pagó después
   otro: number
   total: number
 }
 interface Entrega { id: number; entrega_nombre: string; medio_pago: MedioPago | null; total: number; entregado_at: string }
 
-const MONTOS = ['efectivo', 'mercado_pago', 'transferencia', 'fiado', 'otro', 'total'] as const
+const MONTOS = ['efectivo', 'mercado_pago', 'transferencia', 'fiado', 'fiado_pagado', 'otro', 'total'] as const
 const DIA = 86_400_000
 const hoy = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Cordoba' })
 const correr = (fecha: string, dias: number) => new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * DIA).toISOString().slice(0, 10)
@@ -56,7 +57,7 @@ export default function Cobros() {
       {error && <p className="error" role="alert">{error}</p>}
       <div className="tabla-ancha">
         <table className="completa">
-          <thead><tr><th>Reparto</th><th className="derecha">Entregas</th><th className="derecha">Efectivo</th><th className="derecha">Mercado Pago</th><th className="derecha">Transferencia</th><th className="derecha">Fiado</th><th className="derecha">Otro</th><th className="derecha">Total</th><th></th></tr></thead>
+          <thead><tr><th>Reparto</th><th className="derecha">Entregas</th><th className="derecha">Efectivo</th><th className="derecha">Mercado Pago</th><th className="derecha">Transferencia</th><th className="derecha">Fiado sin pagar</th><th className="derecha">Fiado ya pagado</th><th className="derecha">Otro</th><th className="derecha">Total</th><th></th></tr></thead>
           <tbody>
             {filas?.map((f) => (
               <tr key={f.reparto_id ?? 'local'}>
@@ -72,11 +73,12 @@ export default function Cobros() {
                 {MONTOS.map((k) => <td key={k} className="derecha">{formatoPesos(suma(k))}</td>)}<td></td>
               </tr>
             )}
-            {filas?.length === 0 && <tr><td colSpan={9} className="vacio">No hay repartos cargados.</td></tr>}
+            {filas?.length === 0 && <tr><td colSpan={10} className="vacio">No hay repartos cargados.</td></tr>}
           </tbody>
         </table>
       </div>
-      <p className="ayuda">Cuenta los pedidos por el día en que se entregaron. Esta plata no entra en la caja del local. Lo fiado queda en la cuenta del cliente.</p>
+      <p className="ayuda">Cuenta los pedidos por el día en que se entregaron. Esta plata no entra en la caja del local.</p>
+      <p className="ayuda">Cuando un cliente paga su cuenta, el monto pasa de <strong>Fiado sin pagar</strong> a <strong>Fiado ya pagado</strong>, empezando por su deuda más vieja. No se suma a lo que cobró el reparto al entregar.</p>
       {abierto && <Entregas fecha={fecha} fila={abierto} onCerrar={() => setAbierto(null)} />}
     </section>
   )
@@ -84,6 +86,7 @@ export default function Cobros() {
 
 function Entregas({ fecha, fila, onCerrar }: { fecha: string; fila: Fila; onCerrar: () => void }) {
   const [lista, setLista] = useState<Entrega[] | null>(null)
+  const [pendientes, setPendientes] = useState<Map<number, number>>(new Map())
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -93,6 +96,10 @@ function Entregas({ fecha, fila, onCerrar }: { fecha: string; fila: Fila; onCerr
       .order('entregado_at')
     ;(fila.reparto_id === null ? q.is('reparto_id', null) : q.eq('reparto_id', fila.reparto_id))
       .then(({ data, error }) => (error ? setError(mensajeError(error)) : setLista(data as Entrega[])))
+    supabase.rpc('fiado_pendiente_del_dia', { p_fecha: fecha }).then(({ data, error }) => {
+      if (error) return setError(mensajeError(error))
+      setPendientes(new Map((data as { pedido_id: number; pendiente: number }[]).map((x) => [x.pedido_id, Number(x.pendiente)])))
+    })
   }, [fecha, fila.reparto_id])
 
   return (
@@ -106,7 +113,7 @@ function Entregas({ fecha, fila, onCerrar }: { fecha: string; fila: Fila; onCerr
             {lista?.map((p) => (
               <tr key={p.id}>
                 <td>#{p.id} <span className="ayuda">{hora(p.entregado_at)}</span></td><td>{p.entrega_nombre}</td>
-                <td>{p.medio_pago && MEDIO_ETIQUETA[p.medio_pago]}</td><td className="derecha">{formatoPesos(p.total)}</td>
+                <td>{p.medio_pago && MEDIO_ETIQUETA[p.medio_pago]}{pendientes.has(p.id) && <EstadoFiado pendiente={pendientes.get(p.id)!} total={Number(p.total)} />}</td><td className="derecha">{formatoPesos(p.total)}</td>
               </tr>
             ))}
           </tbody>
@@ -114,4 +121,9 @@ function Entregas({ fecha, fila, onCerrar }: { fecha: string; fila: Fila; onCerr
       </div>
     </div>
   )
+}
+
+function EstadoFiado({ pendiente, total }: { pendiente: number; total: number }) {
+  if (pendiente === 0) return <span className="positivo"> · ya pagado</span>
+  return <span className="negativo"> · {pendiente < total ? `falta ${formatoPesos(pendiente)}` : 'sin pagar'}</span>
 }
