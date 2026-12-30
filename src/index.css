@@ -116,6 +116,10 @@ table.compacta td { padding: 0.35rem 0.5rem; font-size: 0.85rem; }
 /* cuenta corriente */
 .tarjeta.ancha { max-width: 46rem; }
 .saldo { font-size: 1.15rem; margin: 0; }
+.deudas { border: 1px solid var(--borde); border-radius: 8px; padding: 0.5rem 0.75rem; margin: 0; max-height: 14rem; overflow-y: auto; }
+.deudas legend { color: var(--suave); font-size: 0.9rem; padding: 0 0.3rem; }
+.deudas label.check { padding: 0.35rem 0; }
+.deudas .que { flex: 1; }
 .plana-form { display: flex; flex-direction: column; gap: 0.75rem; border: 1px solid var(--borde); border-radius: 10px; padding: 0.9rem; }
 .pestanas { display: flex; gap: 0.5rem; }
 button.enlace { background: none; color: var(--primario); padding: 0; font-weight: 500; text-decoration: underline; }

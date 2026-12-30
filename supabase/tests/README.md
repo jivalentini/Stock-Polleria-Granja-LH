@@ -14,7 +14,7 @@ Con otra base recién creada (stub + migraciones), `pruebas_categorias.sql` debe
 
 Con otra más, `pruebas_super_admin.sql` debe terminar en "SUPER ADMIN OK": un admin no ve backups ni puede tocar al super administrador, y el rol se conserva al restaurar archivos anteriores.
 
-Con otra más, `pruebas_fiado_cobros.sql` debe terminar en "FIADO COBROS OK": el fiado de cada reparto baja con pagos parciales y totales, la deuda más vieja primero.
+Con otra más, `pruebas_fiado_cobros.sql` debe terminar en "FIADO COBROS OK": el fiado de cada reparto baja con pagos parciales y totales, eligiendo la deuda o a la más vieja, anulaciones y backups.
 
 La última consulta de `pruebas.sql` debe dar `ok = t` en todos los productos (stock = suma de movimientos).
 

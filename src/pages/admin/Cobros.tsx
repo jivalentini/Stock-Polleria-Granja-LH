@@ -78,7 +78,7 @@ export default function Cobros() {
         </table>
       </div>
       <p className="ayuda">Cuenta los pedidos por el día en que se entregaron. Esta plata no entra en la caja del local.</p>
-      <p className="ayuda">Cuando un cliente paga su cuenta, el monto pasa de <strong>Fiado sin pagar</strong> a <strong>Fiado ya pagado</strong>, empezando por su deuda más vieja. No se suma a lo que cobró el reparto al entregar.</p>
+      <p className="ayuda">Cuando un cliente paga su cuenta, el monto pasa de <strong>Fiado sin pagar</strong> a <strong>Fiado ya pagado</strong>, en el pedido que se eligió al registrar el pago. No se suma a lo que cobró el reparto al entregar.</p>
       {abierto && <Entregas fecha={fecha} fila={abierto} onCerrar={() => setAbierto(null)} />}
     </section>
   )

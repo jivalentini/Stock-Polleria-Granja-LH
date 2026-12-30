@@ -73,6 +73,7 @@ Orden = prioridad.
 - `salidas_caja` — efectivo que sale de la caja, con motivo.
 - `consumos_internos` + `consumo_items` — productos que salen del stock sin venderse (roturas, diferencias).
 - `pagos_fiado` — pagos de clientes contra su cuenta corriente.
+- `pagos_fiado_detalle` — a qué deuda fue cada pago (pedido, venta del local o deuda cargada a mano).
 
 Funciones previstas: `crear_pedido`, `crear_pedido_publico`, `cancelar_pedido` (devuelve stock), `registrar_venta_local`, `abrir_caja`, `cerrar_caja`, `registrar_pago_fiado`, `ajustar_stock`, vista `resumen_mensual`.
 
@@ -144,7 +145,8 @@ Hay un único super administrador y es el único que ve, descarga y restaura bac
 - Con la caja abierta, el cajero puede anular ventas (con motivo) y salidas. Cerrada, no se toca más.
 - **Consumo interno:** descuenta stock con un motivo y no suma plata. También se puede anular.
 - El dinero de los pedidos **no entra en la caja**: se ve en *Cobros por reparto* (solo admin), por día de entrega. Si se entrega un pedido sin asignarle reparto, figura en un renglón aparte.
-- **Fiado en *Cobros por reparto*:** cuando el cliente paga su cuenta, el monto pasa de *Fiado sin pagar* a *Fiado ya pagado* en el día y reparto del pedido. Los pagos se imputan a la deuda más vieja primero. No se suman a lo cobrado al entregar; los pagos en efectivo con la caja abierta cuentan en la caja del local.
+- **Fiado en *Cobros por reparto*:** cuando el cliente paga su cuenta, el monto pasa de *Fiado sin pagar* a *Fiado ya pagado* en el día y reparto del pedido. No se suman a lo cobrado al entregar; los pagos en efectivo con la caja abierta cuentan en la caja del local.
+- **Qué se paga:** al registrar un pago se elige una o más deudas (`p_deudas`). Los pagos anteriores a esto, los que no indican deuda y lo pagado de una venta que se anula van a la deuda más vieja.
 - **Ticket opcional (no fiscal):** la venta se cobra igual que siempre y no imprime nada; si lo piden, *Imprimir ticket* aparece junto al aviso de venta registrada, y se puede reimprimir desde *Ventas del turno* o desde un cierre. Papel de 80 mm con `window.print()`. Nombre del local y textos: Caja → *Datos del ticket* (solo admin).
 - Mercado Pago se marca a mano hasta tener la integración.
 
@@ -217,5 +219,6 @@ src/
   - [ ] Probar el ticket en la ticketera real y definir si necesitan factura de ARCA.
 - [ ] **Fase 4 — Cuentas:** fiado y pagos.
   - [x] Cuenta corriente por cliente (Clientes → Cuenta): sumar deuda a mano con motivo, registrar pagos parciales o totales, historial con saldo.
+  - [x] Elegir qué deuda se paga al registrar un pago; el fiado de *Cobros por reparto* baja al pagarse.
 - [ ] **Fase 5 — Reportes:** resumen mensual y estadísticas.
 - [ ] **Fase 6 — Integraciones:** Mercado Pago por reparto, ticketera directa, backups automáticos, dominio.
