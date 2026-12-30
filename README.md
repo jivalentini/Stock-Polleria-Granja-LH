@@ -205,7 +205,7 @@ src/
   - [x] Apartado Pedidos (admin y caja): encargos web y pedidos del local en tiempo real, asignar reparto, preparado / en reparto / entregado con medio de pago, cancelar (devuelve stock). Alta de pedido con aviso de stock en vivo.
   - [x] Vista del repartidor: solo sus pedidos en tiempo real, WhatsApp y mapa, "Lo llevo" y entregado con medio de pago, resumen de cobros del día.
   - [x] Botón en el menú para abrir y copiar el enlace de la página de encargos.
-  - [x] Apartados, imagen por producto, lista de precios, logo y WhatsApp en la página pública (falta aplicar la migración y los datos en Supabase).
+  - [x] Apartados, imagen por producto, lista de precios, logo y WhatsApp en la página pública.
 - [ ] **Fase 3 — Local:** punto de venta, apertura/cierre de caja, ticket por `window.print()`.
   - [x] Caja: abrir y cerrar por turno, vender con pago combinado y vuelto, anular ventas, salidas de efectivo, consumo interno y cierres anteriores.
   - [x] Cobros por reparto y por día (admin).
